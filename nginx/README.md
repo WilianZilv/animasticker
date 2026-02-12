@@ -3,16 +3,17 @@
 ## Docker
 
 ```bash
-# 1. Build da web (usa /api para o docker)
-cd web
-VITE_API_URL=/api npm run build
+# 1. Adicione ao /etc/hosts (ou C:\Windows\System32\drivers\etc\hosts)
+127.0.0.1 animasticker.com api.animasticker.com
 
 # 2. Subir os containers
-cd ..
-docker-compose up -d
+docker-compose up --build -d
 ```
 
-Acesse `http://localhost` - o nginx serve o frontend e faz proxy de `/api` para o backend.
+- **animasticker.com** → frontend (web)
+- **api.animasticker.com** → API (backend)
+
+Para produção, use `--build-arg VITE_API_URL=https://api.animasticker.com`
 
 ## Setup manual (produção)
 
