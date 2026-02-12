@@ -1,6 +1,20 @@
 # Configuração Nginx - AnimaSticker
 
-## Setup
+## Docker
+
+```bash
+# 1. Build da web (usa /api para o docker)
+cd web
+VITE_API_URL=/api npm run build
+
+# 2. Subir os containers
+cd ..
+docker-compose up -d
+```
+
+Acesse `http://localhost` - o nginx serve o frontend e faz proxy de `/api` para o backend.
+
+## Setup manual (produção)
 
 ### 1. Build da web
 
