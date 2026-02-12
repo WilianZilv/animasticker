@@ -7,7 +7,7 @@ services:
       dockerfile: Dockerfile.nginx
     container_name: animasticker-nginx
     ports:
-      - "80:80"
+      - "443:443"
     depends_on:
       - server
     restart: unless-stopped
