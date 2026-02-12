@@ -4,5 +4,7 @@ temp/
 data/
 *.log
 .env
+cert.pem
+cert.key
 .DS_Store
 .wwebjs_cache/

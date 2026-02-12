@@ -8,6 +8,9 @@ services:
     container_name: animasticker-nginx
     ports:
       - "443:443"
+    volumes:
+      - ./cert.pem:/etc/nginx/certs/cert.pem:ro
+      - ./cert.key:/etc/nginx/certs/cert.key:ro
     depends_on:
       - server
     restart: unless-stopped

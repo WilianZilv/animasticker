@@ -3,15 +3,19 @@
 ## Docker
 
 ```bash
-# 1. Adicione ao /etc/hosts (ou C:\Windows\System32\drivers\etc\hosts)
+# 1. Coloque os certificados SSL na raiz do projeto
+#    cert.pem  (certificado)
+#    cert.key  (chave privada)
+
+# 2. Adicione ao /etc/hosts (ou C:\Windows\System32\drivers\etc\hosts)
 127.0.0.1 animasticker.com api.animasticker.com
 
-# 2. Subir os containers
+# 3. Subir os containers
 docker-compose up --build -d
 ```
 
-- **animasticker.com** → frontend (web)
-- **api.animasticker.com** → API (backend)
+- **https://animasticker.com** → frontend (web)
+- **https://api.animasticker.com** → API (backend)
 
 Para produção, use `--build-arg VITE_API_URL=https://api.animasticker.com`
 
