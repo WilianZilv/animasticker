@@ -8,6 +8,7 @@ services:
       - "3000:3000"
     volumes:
       # Hot reload - monta todo o código fonte do backend
+      - ./.env:/app/.env
       - ./index.js:/app/index.js
       - ./package.json:/app/package.json
       - ./nodemon.json:/app/nodemon.json

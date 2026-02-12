@@ -1,43 +1,56 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import Layout from '../components/Layout'
+import StickerCardVideo from '../components/StickerCardVideo'
 import { IconHeart, IconHeartFilled, IconSend } from '../components/Icons'
 
-function StickerCardVideo({ webmUrl }) {
-  const ref = useRef(null)
-  useEffect(() => {
-    const v = ref.current
-    if (!v) return
-    const play = () => v.play().catch(() => {})
-    if (v.readyState >= 2) play()
-    else v.addEventListener('loadeddata', play)
-    return () => v.removeEventListener('loadeddata', play)
-  }, [webmUrl])
-  return <video ref={ref} src={webmUrl} className="w-full h-full object-contain" muted loop playsInline autoPlay />
-}
+const PAGE_SIZE = 24
 
 export default function Home() {
-  const { user, authFetch, API_URL, openAuthDialog, resolveMediaUrl } = useAuth()
+  const { user, authFetch, API_URL, openAuthDialog, resolveMediaUrl, usage, refreshUsage } = useAuth()
   const [stickers, setStickers] = useState([])
   const [loading, setLoading] = useState(true)
+  const [loadingMore, setLoadingMore] = useState(false)
+  const [hasMore, setHasMore] = useState(false)
+  const [tab, setTab] = useState('recent')
 
   useEffect(() => {
     async function load() {
+      setLoading(true)
       try {
-        const res = await authFetch(`${API_URL}/feed?limit=24`)
+        const sort = tab === 'hot' ? 'hot' : 'recent'
+        const res = await authFetch(`${API_URL}/feed?limit=${PAGE_SIZE}&offset=0&sort=${sort}`)
         if (res.ok) {
           const data = await res.json()
           setStickers(data.stickers || [])
+          setHasMore(data.hasMore ?? false)
         }
       } catch {
         setStickers([])
+        setHasMore(false)
       } finally {
         setLoading(false)
       }
     }
     load()
-  }, [authFetch, API_URL])
+  }, [authFetch, API_URL, tab])
+
+  const loadMore = async () => {
+    if (loadingMore || !hasMore) return
+    setLoadingMore(true)
+    try {
+      const sort = tab === 'hot' ? 'hot' : 'recent'
+      const res = await authFetch(`${API_URL}/feed?limit=${PAGE_SIZE}&offset=${stickers.length}&sort=${sort}`)
+      if (res.ok) {
+        const data = await res.json()
+        setStickers((prev) => [...prev, ...(data.stickers || [])])
+        setHasMore(data.hasMore ?? false)
+      }
+    } finally {
+      setLoadingMore(false)
+    }
+  }
 
   const handleLike = async (e, s) => {
     e.preventDefault()
@@ -62,6 +75,7 @@ export default function Home() {
   }
 
   const [sendingId, setSendingId] = useState(null)
+  const [sendError, setSendError] = useState(null)
   const handleSendToMe = async (e, s) => {
     e.preventDefault()
     e.stopPropagation()
@@ -71,8 +85,9 @@ export default function Home() {
     }
     if (!user?.phone || sendingId) return
     setSendingId(s.id)
+    setSendError(null)
     try {
-      await authFetch(`${API_URL}/enviar-sticker`, {
+      const res = await authFetch(`${API_URL}/enviar-sticker`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -83,8 +98,13 @@ export default function Home() {
           stickerAuthor: user.nickname
         })
       })
+      if (res.ok) refreshUsage?.()
+      else {
+        const data = await res.json().catch(() => ({}))
+        setSendError(data.error || 'Erro ao enviar')
+      }
     } catch {
-      // ignore
+      setSendError('Erro ao enviar')
     } finally {
       setSendingId(null)
     }
@@ -100,7 +120,46 @@ export default function Home() {
           </button>
         </div>
       )}
-      <h1 className="text-xl font-bold text-gray-900 mb-4">Figurinhas recentes</h1>
+      {sendError && (
+        <div className="mb-4 p-4 bg-red-50 border border-red-200 rounded-lg flex items-center justify-between gap-4">
+          <p className="text-red-800 text-sm">{sendError}</p>
+          <div className="flex gap-2">
+            <Link to="/assinar" className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium rounded-lg">
+              Assinar
+            </Link>
+            <button onClick={() => setSendError(null)} className="px-3 py-1.5 text-red-600 hover:bg-red-100 rounded-lg text-sm">
+              Fechar
+            </button>
+          </div>
+        </div>
+      )}
+      <div className="flex items-center gap-2 mb-4 flex-wrap">
+        <Link
+          to="/create"
+          className="px-4 py-2 rounded-lg text-sm font-medium bg-emerald-600 hover:bg-emerald-700 text-white"
+        >
+          Criar figurinha
+        </Link>
+        <div className="flex rounded-lg bg-gray-100 p-1">
+          <button
+            onClick={() => setTab('recent')}
+            className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${tab === 'recent' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-600 hover:text-gray-900'}`}
+          >
+            Novos
+          </button>
+          <button
+            onClick={() => setTab('hot')}
+            className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${tab === 'hot' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-600 hover:text-gray-900'}`}
+          >
+            Hot
+          </button>
+        </div>
+        {user && usage && usage.limit < 999999 && (
+          <Link to="/assinar" className="text-sm text-gray-600 hover:text-gray-900">
+            {usage.current}/{usage.limit} envios hoje
+          </Link>
+        )}
+      </div>
       {loading ? (
         <p className="text-gray-500">Carregando...</p>
       ) : stickers.length === 0 ? (
@@ -111,36 +170,48 @@ export default function Home() {
           </Link>
         </div>
       ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
+        <>
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-3 lg:grid-cols-4">
           {stickers.map((s) => (
             <Link key={s.id} to={`/sticker/${s.id}`} className="block">
-              <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
+              <div className="bg-white shadow-sm border border-gray-200 overflow-hidden">
                 <div className="aspect-square bg-black">
                   <StickerCardVideo webmUrl={resolveMediaUrl(s.webm_url)} />
                 </div>
-                <div className="flex items-center justify-between gap-2 px-2 py-1.5 border-t border-gray-100">
-                  <button
-                    onClick={(e) => handleSendToMe(e, s)}
-                    disabled={sendingId === s.id || (user && !user?.phone)}
-                    className="flex items-center gap-1 px-2 py-1 rounded text-gray-600 hover:bg-gray-100 disabled:opacity-50 text-xs"
-                    title="Enviar para mim"
-                  >
-                    <IconSend className="w-4 h-4" />
-                    {sendingId === s.id ? '...' : ''}
-                  </button>
-                  <button
-                    onClick={(e) => handleLike(e, s)}
-                    className="flex items-center gap-1 px-2 py-1 rounded text-gray-600 hover:bg-gray-100 text-xs"
-                  >
-                    {s.liked ? <IconHeartFilled className="w-4 h-4 text-red-400" /> : <IconHeart className="w-4 h-4" />}
-                    <span>{s.like_count}</span>
-                  </button>
-                </div>
+                    <div className="flex border-t border-gray-100">
+                      <button
+                        onClick={(e) => handleSendToMe(e, s)}
+                        disabled={sendingId === s.id || (user && !user?.phone)}
+                        className="flex-1 flex items-center justify-center gap-1.5 py-2 text-gray-600 hover:bg-gray-100 disabled:opacity-50 text-sm"
+                        title="Enviar para mim"
+                      >
+                        <IconSend className="w-5 h-5" />
+                        {sendingId === s.id ? '...' : ''}
+                      </button>
+                      <button
+                        onClick={(e) => handleLike(e, s)}
+                        className="flex-1 flex items-center justify-center gap-1.5 py-2 text-gray-600 hover:bg-gray-100 text-sm"
+                      >
+                        {s.liked ? <IconHeartFilled className="w-5 h-5 text-red-400" /> : <IconHeart className="w-5 h-5" />}
+                        <span>{s.like_count}</span>
+                      </button>
+                    </div>
               </div>
-              <p className="text-xs text-gray-600 mt-1 truncate">por {s.creator_nickname}</p>
             </Link>
           ))}
         </div>
+        {hasMore && (
+          <div className="flex justify-center mt-6">
+            <button
+              onClick={loadMore}
+              disabled={loadingMore}
+              className="px-6 py-3 rounded-lg text-sm font-medium bg-gray-100 hover:bg-gray-200 text-gray-700 disabled:opacity-60 disabled:cursor-not-allowed"
+            >
+              {loadingMore ? 'Carregando...' : 'Carregar mais'}
+            </button>
+          </div>
+        )}
+        </>
       )}
     </Layout>
   )

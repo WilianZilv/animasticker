@@ -5,4 +5,4 @@ data/
 *.log
 .env
 .DS_Store
-
+.wwebjs_cache/

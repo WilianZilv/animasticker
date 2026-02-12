@@ -100,11 +100,16 @@ app.use((req, res, next) => {
     next();
 });
 
+// Stripe webhook precisa do body raw (antes do express.json)
+app.post('/stripe/webhook', express.raw({ type: 'application/json' }), require('./routes/stripe').handleWebhook);
+
 app.use(express.json());
 app.use(express.static('temp')); // Serve arquivos estáticos da pasta temp
 
 // Auth routes
 app.use('/auth', require('./routes/auth'));
+app.use('/', require('./routes/send'));
+app.use('/stripe', require('./routes/stripe').router);
 app.use('/feed', require('./routes/feed'));
 app.use('/users', require('./routes/users'));
 app.use('/packs', require('./routes/packs'));
@@ -446,123 +451,6 @@ app.post('/converter-url', async (req, res) => {
         if (videoPath?.includes('video-url-')) await fs.unlink(videoPath).catch(() => { });
         if (overlayPath) await fs.unlink(overlayPath).catch(() => { });
         res.status(500).json({ error: 'Erro ao processar vídeo URL', details: error.message });
-    }
-});
-
-// 2. Rota que o seu site vai chamar
-app.post('/enviar-sticker', async (req, res) => {
-    const { numero, gifUrl, audioUrl, stickerName, stickerAuthor } = req.body;
-
-    // Validação dos parâmetros obrigatórios
-    if (!numero || !gifUrl || !stickerName || !stickerAuthor) {
-        return res.status(400).send("Parâmetros obrigatórios: numero, gifUrl, stickerName, stickerAuthor");
-    }
-
-    try {
-        // Verifica se o cliente está pronto
-        if (!client.info) {
-            return res.status(503).send("Cliente WhatsApp não está pronto. Aguarde a conexão.");
-        }
-
-        // Garante que o número sempre seja do Brasil (código 55)
-        let numeroFormatado = numero.toString().replace(/\D/g, ''); // Remove caracteres não numéricos
-
-        // Se não começar com 55, adiciona o código do Brasil
-        if (!numeroFormatado.startsWith('55')) {
-            numeroFormatado = '55' + numeroFormatado;
-        }
-
-        // Valida a URL do arquivo
-        if (!gifUrl || typeof gifUrl !== 'string') {
-            return res.status(400).send("URL do arquivo inválida");
-        }
-        // Resolve paths relativos para URL absoluta (backend precisa baixar o arquivo)
-        const resolvedGifUrl = gifUrl.startsWith('/') ? `http://localhost:3000${gifUrl}` : gifUrl;
-        const resolvedAudioUrl = audioUrl && audioUrl.startsWith('/') ? `http://localhost:3000${audioUrl}` : audioUrl;
-
-        // Tenta obter o ID do número primeiro (pode não funcionar se o número não estiver nos contatos)
-        let numberId;
-        try {
-            numberId = await client.getNumberId(`${numeroFormatado}@c.us`);
-        } catch (e) {
-            // Se getNumberId falhar, tenta usar o formato direto
-            console.log('getNumberId falhou, tentando formato direto');
-        }
-
-        // Usa o ID obtido ou o formato direto
-        const chatId = numberId ? numberId._serialized : `${numeroFormatado}@s.whatsapp.net`;
-
-        // Baixa e valida o arquivo de mídia
-        let media;
-        try {
-            media = await MessageMedia.fromUrl(resolvedGifUrl);
-
-            // Valida se o arquivo foi baixado corretamente
-            if (!media || !media.data) {
-                throw new Error('Falha ao baixar arquivo de mídia');
-            }
-
-            // Valida o tamanho do arquivo (WhatsApp tem limite de ~16MB para stickers)
-            const fileSizeInMB = Buffer.from(media.data, 'base64').length / (1024 * 1024);
-            if (fileSizeInMB > 16) {
-                return res.status(400).send(`Arquivo muito grande (${fileSizeInMB.toFixed(2)}MB). O limite é 16MB.`);
-            }
-        } catch (mediaErr) {
-            console.error('Erro ao processar mídia:', mediaErr);
-            return res.status(400).send(`Erro ao processar arquivo: ${mediaErr.message}`);
-        }
-
-        // Envia o sticker primeiro
-        try {
-            console.log(`Enviando sticker para ${chatId}, tamanho: ${Buffer.from(media.data, 'base64').length} bytes`);
-            console.log(`Mimetype: ${media.mimetype}, filename: ${media.filename || 'N/A'}`);
-
-            await client.sendMessage(chatId, media, {
-                sendMediaAsSticker: true,
-                stickerName: stickerName,
-                stickerAuthor: stickerAuthor
-            });
-
-            console.log('Sticker enviado com sucesso!');
-        } catch (sendErr) {
-            console.error('Erro ao enviar sticker:', sendErr);
-            console.error('Stack trace:', sendErr.stack);
-
-            // Tenta obter mais detalhes do erro
-            const errorMessage = sendErr.message || sendErr.toString() || '';
-            const errorString = JSON.stringify(sendErr, Object.getOwnPropertyNames(sendErr));
-
-            console.error('Erro completo:', errorString);
-
-            if (errorMessage.includes('t: t') || errorMessage.length < 10 || !errorMessage) {
-                return res.status(500).send("Erro ao enviar sticker. O arquivo pode estar corrompido ou em formato inválido. Tente converter novamente.");
-            }
-            throw sendErr;
-        }
-
-        // Se houver áudio, envia após o sticker
-        if (resolvedAudioUrl) {
-            try {
-                const audioMedia = await MessageMedia.fromUrl(resolvedAudioUrl);
-                await client.sendMessage(chatId, audioMedia, {
-                    sendAudioAsVoice: true
-                });
-            } catch (audioErr) {
-                console.error('Erro ao enviar áudio:', audioErr);
-                // Não falha a requisição se o áudio falhar, apenas loga o erro
-            }
-        }
-
-        res.status(200).send("Figurinha e áudio enviados!");
-    } catch (err) {
-        console.error('Erro ao enviar sticker:', err);
-
-        // Mensagens de erro mais específicas
-        if (err.message.includes('No LID for user')) {
-            return res.status(400).send("Número não encontrado. Certifique-se de que o número está nos seus contatos do WhatsApp.");
-        }
-
-        res.status(500).send("Erro ao processar GIF: " + err.message);
     }
 });
 

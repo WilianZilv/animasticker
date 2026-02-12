@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { useAuth } from '../context/AuthContext'
-import { IconMessage } from './Icons'
 
 export default function AuthForm({ mode = 'login', onSuccess, onSwitchMode, compact = false }) {
   const [phone, setPhone] = useState('')
@@ -48,10 +47,8 @@ export default function AuthForm({ mode = 'login', onSuccess, onSwitchMode, comp
     <div className={pad}>
       {!compact && (
         <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-16 h-16 bg-emerald-100 rounded-xl mb-4 text-emerald-600">
-            <IconMessage className="w-8 h-8" />
-          </div>
-          <h1 className="text-2xl font-bold text-gray-900 mb-1">WhatsApp Sticker</h1>
+          <img src="/logo.png" alt="" className="w-16 h-16 rounded-xl object-contain mx-auto mb-4" />
+          <h1 className="text-2xl font-bold text-gray-900 mb-1">AnimaSticker</h1>
           <p className="text-gray-500 text-sm">
             {step === 'phone' ? 'Enviaremos um código por WhatsApp' : 'Digite o código recebido'}
           </p>

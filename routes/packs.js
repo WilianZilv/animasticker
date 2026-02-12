@@ -13,11 +13,16 @@ router.get('/:id', optionalAuthMiddleware, async (req, res) => {
       .select('packs.id', 'packs.name', 'packs.created_at', 'users.id as user_id', 'users.nickname as creator_nickname')
       .first();
     if (!pack) return res.status(404).json({ error: 'Pack não encontrado' });
-    const stickers = await db('stickers')
+    let stickersQuery = db('stickers')
       .join('pack_stickers', 'stickers.id', 'pack_stickers.sticker_id')
       .where({ pack_id: id })
       .orderBy('pack_stickers.order_index', 'desc')
       .select('stickers.id', 'stickers.webm_url', 'stickers.audio_url', 'stickers.created_at');
+    const isOwnPack = req.user && req.user.id === pack.user_id;
+    if (!isOwnPack) {
+      stickersQuery = stickersQuery.where('stickers.is_public', true);
+    }
+    const stickers = await stickersQuery;
     let currentUserId = null;
     if (req.user) currentUserId = req.user.id;
     const withLikes = await Promise.all(stickers.map(async (s) => {

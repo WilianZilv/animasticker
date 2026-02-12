@@ -9,8 +9,12 @@ export function resolveMediaUrl(url) {
   if (!url) return url
   let a = url.replace("http://localhost:3000", "/api")
 
-  if (a.startsWith("/output")) {
-    return `/api${a}`
+  if (a.startsWith("/output") || a.startsWith("/api/output")) {
+    if (API_URL.startsWith("http")) {
+      const path = a.startsWith("/api") ? a.slice(4) : a
+      return `${API_URL.replace(/\/$/, "")}${path}`
+    }
+    return a.startsWith("/api") ? a : `/api${a}`
   }
   return a
 }
@@ -29,6 +33,21 @@ export function AuthProvider({ children }) {
   })
   const [token, setToken] = useState(() => localStorage.getItem(TOKEN_KEY))
   const [loading, setLoading] = useState(!!token)
+  const [usage, setUsage] = useState(null)
+
+  const fetchUsage = useCallback(async () => {
+    if (!token) return null
+    try {
+      const res = await fetch(`${API_URL}/auth/usage`, {
+        headers: { Authorization: `Bearer ${token}` }
+      })
+      if (!res.ok) return null
+      const data = await res.json()
+      return data
+    } catch {
+      return null
+    }
+  }, [token])
 
   const fetchMe = useCallback(async () => {
     if (!token) return null
@@ -47,6 +66,7 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     if (!token) {
       setUser(null)
+      setUsage(null)
       setLoading(false)
       return
     }
@@ -56,6 +76,11 @@ export function AuthProvider({ children }) {
       setLoading(false)
     })
   }, [token, fetchMe])
+
+  useEffect(() => {
+    if (!user) return
+    fetchUsage().then(setUsage)
+  }, [user, fetchUsage])
 
   const requestCode = useCallback(async (phone, nickname) => {
     const res = await fetch(`${API_URL}/auth/request-code`, {
@@ -102,12 +127,18 @@ export function AuthProvider({ children }) {
     return fetch(url, { ...opts, headers })
   }, [token])
 
+  const refreshUsage = useCallback(() => {
+    fetchUsage().then(setUsage)
+  }, [fetchUsage])
+
   return (
     <AuthContext.Provider value={{
       user,
       token,
       loading,
       isLoggedIn: !!user,
+      usage,
+      refreshUsage,
       requestCode,
       verifyCode,
       login,

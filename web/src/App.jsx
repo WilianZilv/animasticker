@@ -7,6 +7,7 @@ import CreateSticker from './pages/CreateSticker'
 import Profile from './pages/Profile'
 import StickerDetail from './pages/StickerDetail'
 import PackDetail from './pages/PackDetail'
+import Subscribe from './pages/Subscribe'
 
 function ProtectedRoute({ children }) {
   const { user, loading } = useAuth()
@@ -34,6 +35,7 @@ export default function App() {
         <Route path="/profile/:id" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
         <Route path="/sticker/:id" element={<StickerDetail />} />
         <Route path="/pack/:id" element={<PackDetail />} />
+        <Route path="/assinar" element={<Subscribe />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>

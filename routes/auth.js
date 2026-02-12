@@ -1,6 +1,13 @@
 const db = require('../lib/db');
 const { generateId, signToken, authMiddleware } = require('../lib/auth');
+const { getDailyLimit, getActiveSubscription } = require('../lib/subscription');
 const whatsapp = require('../lib/whatsapp');
+
+const Stripe = require('stripe');
+function getStripe() {
+  const key = process.env.STRIPE_SECRET_KEY || '';
+  return key ? new Stripe(key) : null;
+}
 
 const router = require('express').Router();
 const CODE_EXPIRY_MINUTES = 10;
@@ -113,6 +120,77 @@ router.post('/verify', async (req, res) => {
 
 router.get('/me', authMiddleware, async (req, res) => {
   res.json({ user: req.user });
+});
+
+function parsePeriodEnd(val) {
+  if (!val) return null;
+  let d;
+  if (typeof val === 'string') {
+    // SQLite/PG às vezes retorna "YYYY-MM-DD HH:MM:SS" - normalizar para ISO
+    const normalized = val.replace(' ', 'T').replace(/\.\d{3}$/, '');
+    d = new Date(normalized);
+  } else {
+    d = new Date(val);
+  }
+  return !Number.isNaN(d.getTime()) ? d : null;
+}
+
+router.get('/usage', authMiddleware, async (req, res) => {
+  try {
+    let { limit, current, planId, cancelAtPeriodEnd, currentPeriodEnd } = await getDailyLimit(req.user.id);
+    console.log('[usage] getDailyLimit retornou:', { limit, current, planId, cancelAtPeriodEnd, currentPeriodEnd, currentPeriodEndType: typeof currentPeriodEnd });
+
+    let parsed = parsePeriodEnd(currentPeriodEnd);
+    console.log('[usage] parsePeriodEnd:', parsed ? parsed.toISOString() : 'null');
+
+    if (!parsed) {
+      const stripeClient = getStripe();
+      console.log('[usage] stripeClient:', stripeClient ? 'ok' : 'null');
+
+      let sub = await getActiveSubscription(req.user.id);
+      console.log('[usage] getActiveSubscription:', sub ? { id: sub.id, stripe_subscription_id: sub.stripe_subscription_id } : 'null');
+
+      if (!sub?.stripe_subscription_id) {
+        sub = await db('user_subscriptions')
+          .where({ user_id: req.user.id, status: 'active' })
+          .whereNotNull('stripe_subscription_id')
+          .orderBy('current_period_end', 'desc')
+          .first();
+        console.log('[usage] fallback query sub:', sub ? { id: sub.id, stripe_subscription_id: sub.stripe_subscription_id } : 'null');
+      }
+
+      if (stripeClient && sub?.stripe_subscription_id) {
+        try {
+          console.log('[usage] buscando Stripe sub:', sub.stripe_subscription_id);
+          const stripeSub = await stripeClient.subscriptions.retrieve(sub.stripe_subscription_id);
+          const periodEndUnix = stripeSub.current_period_end
+            ?? stripeSub.cancel_at
+            ?? stripeSub.items?.data?.[0]?.current_period_end;
+          console.log('[usage] Stripe sub:', { current_period_end: stripeSub.current_period_end, cancel_at: stripeSub.cancel_at, itemsPeriodEnd: stripeSub.items?.data?.[0]?.current_period_end });
+
+          const fromStripe = periodEndUnix ? new Date(periodEndUnix * 1000) : null;
+          console.log('[usage] fromStripe:', fromStripe ? fromStripe.toISOString() : null, 'valid:', fromStripe && !Number.isNaN(fromStripe.getTime()));
+
+          if (fromStripe && !Number.isNaN(fromStripe.getTime())) {
+            parsed = fromStripe;
+            await db('user_subscriptions').where({ id: sub.id }).update({ current_period_end: parsed });
+            console.log('[usage] DB atualizado com current_period_end');
+          }
+        } catch (e) {
+          console.error('[usage] Erro ao sincronizar current_period_end:', e.message);
+        }
+      } else {
+        console.log('[usage] pulando sync: stripeClient=', !!stripeClient, 'sub.stripe_subscription_id=', sub?.stripe_subscription_id);
+      }
+    }
+
+    const serialized = parsed && !Number.isNaN(parsed.getTime()) ? parsed.toISOString() : null;
+    console.log('[usage] resposta final currentPeriodEnd:', serialized);
+    res.json({ limit, current, planId, cancelAtPeriodEnd: !!cancelAtPeriodEnd, currentPeriodEnd: serialized });
+  } catch (err) {
+    console.error('Erro ao buscar usage:', err);
+    res.status(500).json({ error: 'Erro ao buscar uso' });
+  }
 });
 
 module.exports = router;

@@ -6,6 +6,7 @@ import tailwindcss from '@tailwindcss/vite'
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: {
+    allowedHosts: ['f2ee-187-120-167-242.ngrok-free.app'],
     proxy: {
       '/api': {
         target: 'http://localhost:3000',

@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
+import { Link } from 'react-router-dom'
 import ContentInputTabs from '../components/ContentInputTabs'
 import Timeline from '../components/Timeline'
 import Layout from '../components/Layout'
@@ -6,7 +7,7 @@ import { IconCheck, IconClose, IconPlay, IconPause, IconSpinner, IconSettings, I
 import { useAuth } from '../context/AuthContext'
 
 export default function CreateSticker() {
-  const { user, API_URL, authFetch, openAuthDialog, resolveMediaUrl } = useAuth()
+  const { user, API_URL, authFetch, openAuthDialog, resolveMediaUrl, usage, refreshUsage } = useAuth()
   const [videoUrl, setVideoUrl] = useState(null)
   const [videoFile, setVideoFile] = useState(null)
   const [videoDuration, setVideoDuration] = useState(0)
@@ -404,7 +405,11 @@ export default function CreateSticker() {
           stickerAuthor: user.nickname
         })
       })
-      if (!sendRes.ok) throw new Error(await sendRes.text())
+      if (!sendRes.ok) {
+        const errData = await sendRes.json().catch(() => ({}))
+        throw new Error(errData.error || await sendRes.text())
+      }
+      refreshUsage?.()
       setNotification({ type: 'success', message: 'Sticker enviado com sucesso! 🎉' })
     } catch (error) {
       setNotification({ type: 'error', message: 'Erro: ' + error.message })
@@ -562,6 +567,14 @@ export default function CreateSticker() {
               <button onClick={() => setNotification(null)} className="text-gray-400 hover:text-gray-600 p-1"><IconClose className="w-5 h-5" /></button>
             </div>
           </div>
+        </div>
+      )}
+
+      {user && usage && usage.limit < 999999 && (
+        <div className="mb-4 text-sm text-gray-600">
+          <Link to="/assinar" className="hover:text-emerald-600">
+            {usage.current}/{usage.limit} envios hoje
+          </Link>
         </div>
       )}
 

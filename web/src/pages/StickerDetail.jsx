@@ -6,7 +6,7 @@ import { IconHeart, IconHeartFilled, IconSend } from '../components/Icons'
 
 export default function StickerDetail() {
   const { id } = useParams()
-  const { user, authFetch, API_URL, openAuthDialog, resolveMediaUrl } = useAuth()
+  const { user, authFetch, API_URL, openAuthDialog, resolveMediaUrl, refreshUsage } = useAuth()
   const [sticker, setSticker] = useState(null)
   const [comments, setComments] = useState([])
   const [commentText, setCommentText] = useState('')
@@ -15,12 +15,7 @@ export default function StickerDetail() {
   const [togglingLike, setTogglingLike] = useState(false)
   const [sending, setSending] = useState(false)
   const [sendSuccess, setSendSuccess] = useState(false)
-  const [packs, setPacks] = useState([])
-  const [movePackId, setMovePackId] = useState('')
-  const [newPackName, setNewPackName] = useState('')
-  const [creatingPack, setCreatingPack] = useState(false)
-  const [moving, setMoving] = useState(false)
-
+  const [sendError, setSendError] = useState(null)
   useEffect(() => {
     if (!id) return
     async function load() {
@@ -42,17 +37,6 @@ export default function StickerDetail() {
     }
     load()
   }, [id, authFetch, API_URL])
-
-  const isOwnSticker = user && sticker && sticker.creator_id === user.id
-
-  useEffect(() => {
-    if (isOwnSticker) {
-      authFetch(`${API_URL}/packs`)
-        .then((res) => res.ok ? res.json() : { packs: [] })
-        .then((data) => setPacks(data.packs || []))
-        .catch(() => setPacks([]))
-    }
-  }, [isOwnSticker, authFetch, API_URL])
 
   const handleLike = async () => {
     if (!sticker || togglingLike) return
@@ -84,6 +68,7 @@ export default function StickerDetail() {
     if (!user?.phone || !sticker?.webm_url || sending) return
     setSending(true)
     setSendSuccess(false)
+    setSendError(null)
     try {
       const res = await authFetch(`${API_URL}/enviar-sticker`, {
         method: 'POST',
@@ -96,48 +81,17 @@ export default function StickerDetail() {
           stickerAuthor: user.nickname
         })
       })
-      if (res.ok) setSendSuccess(true)
+      if (res.ok) {
+        setSendSuccess(true)
+        refreshUsage?.()
+      } else {
+        const data = await res.json().catch(() => ({}))
+        setSendError(data.error || 'Erro ao enviar')
+      }
     } catch {
-      // ignore
+      setSendError('Erro ao enviar')
     } finally {
       setSending(false)
-    }
-  }
-
-  const handleMoveToPack = async () => {
-    if (!id || moving) return
-    let packId = creatingPack && newPackName.trim() ? null : (movePackId || '').trim()
-    if (creatingPack && newPackName.trim()) {
-      setMoving(true)
-      try {
-        const createRes = await authFetch(`${API_URL}/packs`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ name: newPackName.trim() })
-        })
-        if (!createRes.ok) throw new Error('Erro ao criar pack')
-        const packData = await createRes.json()
-        packId = packData.id
-      } catch {
-        setMoving(false)
-        return
-      }
-    }
-    if (!packId) return
-    setMoving(true)
-    try {
-      await authFetch(`${API_URL}/stickers/${id}/pack`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ packId })
-      })
-      setMovePackId('')
-      setNewPackName('')
-      setCreatingPack(false)
-    } catch {
-      // ignore
-    } finally {
-      setMoving(false)
     }
   }
 
@@ -175,75 +129,51 @@ export default function StickerDetail() {
       <div className="max-w-2xl mx-auto">
         <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
           <div className="bg-black flex items-center justify-center" style={{ maxHeight: 512 }}>
-            <video src={resolveMediaUrl(sticker.webm_url)} className="w-full max-h-[512px] object-contain" muted loop playsInline autoPlay />
+            <video src={resolveMediaUrl(sticker.webm_url)} className="w-full max-h-[512px] object-contain" loop playsInline autoPlay />
           </div>
           <div className="p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <Link to={`/profile/${sticker.creator_id}`} className="text-sm font-medium text-gray-900 hover:text-emerald-600">
                   por {sticker.creator_nickname}
                 </Link>
+                {sticker.pack && (
+                  <span className="text-sm text-gray-500">
+                    · em{' '}
+                    <Link to={`/pack/${sticker.pack.id}`} className="text-emerald-600 hover:text-emerald-700 hover:underline">
+                      {sticker.pack.name}
+                    </Link>
+                  </span>
+                )}
                 <button
                   onClick={handleLike}
                   disabled={togglingLike}
-                  className="flex items-center gap-1.5 px-2 py-1 rounded-lg text-sm font-medium hover:bg-gray-100 disabled:opacity-50"
+                  className="flex items-center gap-2 px-4 py-2.5 rounded-lg text-base font-medium hover:bg-gray-100 disabled:opacity-50"
                 >
-                  {sticker.liked ? <IconHeartFilled className="w-5 h-5 text-red-500" /> : <IconHeart className="w-5 h-5 text-gray-500" />}
+                  {sticker.liked ? <IconHeartFilled className="w-6 h-6 text-red-500" /> : <IconHeart className="w-6 h-6 text-gray-500" />}
                   <span>{sticker.like_count}</span>
                 </button>
               </div>
               <button
                 onClick={handleSendToMe}
                 disabled={sending || (user && !user?.phone)}
-                className="flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:bg-gray-400 disabled:cursor-not-allowed text-white text-sm font-medium rounded-lg"
+                className="flex items-center gap-2 px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:bg-gray-400 disabled:cursor-not-allowed text-white text-base font-medium rounded-lg"
               >
-                <IconSend className="w-4 h-4" />
+                <IconSend className="w-5 h-5" />
                 {sending ? 'Enviando...' : sendSuccess ? 'Enviado!' : 'Enviar para mim'}
               </button>
             </div>
+            {sendError && (
+              <div className="mt-3 p-3 bg-red-50 border border-red-200 rounded-lg flex items-center justify-between gap-3">
+                <p className="text-red-800 text-sm">{sendError}</p>
+                <div className="flex gap-2">
+                  <Link to="/assinar" className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium rounded-lg">Assinar</Link>
+                  <button onClick={() => setSendError(null)} className="px-3 py-1.5 text-red-600 hover:bg-red-100 rounded-lg text-sm">Fechar</button>
+                </div>
+              </div>
+            )}
           </div>
         </div>
-
-        {isOwnSticker && (
-          <div className="mt-4 bg-white rounded-lg shadow-sm border border-gray-200 p-4">
-            <h3 className="text-sm font-semibold text-gray-800 mb-3">Mover para pack</h3>
-            <div className="flex flex-wrap items-center gap-2">
-              <select
-                value={creatingPack ? '__new__' : (movePackId || '')}
-                onChange={(e) => {
-                  const v = e.target.value
-                  setCreatingPack(v === '__new__')
-                  setMovePackId(v === '__new__' ? '' : v)
-                }}
-                disabled={moving}
-                className="px-3 py-2 border border-gray-200 rounded-lg text-sm bg-white min-w-[140px]"
-              >
-                <option value="">Selecione...</option>
-                {packs.map((p) => (
-                  <option key={p.id} value={p.id}>{p.name}</option>
-                ))}
-                <option value="__new__">Criar novo pack</option>
-              </select>
-              {creatingPack && (
-                <input
-                  type="text"
-                  value={newPackName}
-                  onChange={(e) => setNewPackName(e.target.value)}
-                  placeholder="Nome do pack"
-                  disabled={moving}
-                  className="px-3 py-2 border border-gray-200 rounded-lg text-sm min-w-[120px]"
-                />
-              )}
-              <button
-                onClick={handleMoveToPack}
-                disabled={moving || (creatingPack ? !newPackName.trim() : !movePackId)}
-                className="px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed text-white text-sm font-medium rounded-lg"
-              >
-                {moving ? 'Movendo...' : 'Mover'}
-              </button>
-            </div>
-          </div>
-        )}
 
         <div className="mt-4 bg-white rounded-lg shadow-sm border border-gray-200 p-4">
           <h3 className="text-sm font-semibold text-gray-800 mb-3">Comentários ({comments.length})</h3>
