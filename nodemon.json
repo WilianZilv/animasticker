@@ -1,0 +1,9 @@
+{
+  "watch": ["index.js", "package.json", "knexfile.js", "lib", "routes", "migrations"],
+  "ext": "js,json",
+  "ignore": ["temp/*", "auth/*", "node_modules/*"],
+  "exec": "node index.js",
+  "legacyWatch": true,
+  "polling": true,
+  "verbose": true
+}

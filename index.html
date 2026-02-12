@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Enviar Sticker WhatsApp</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 20px;
+            padding: 40px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            max-width: 500px;
+            width: 100%;
+        }
+
+        h1 {
+            color: #25D366;
+            margin-bottom: 30px;
+            text-align: center;
+            font-size: 28px;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            color: #333;
+            font-weight: 600;
+        }
+
+        input {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 16px;
+            transition: border-color 0.3s;
+        }
+
+        input:focus {
+            outline: none;
+            border-color: #25D366;
+        }
+
+        button {
+            width: 100%;
+            padding: 14px;
+            background: #25D366;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 18px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.3s;
+            margin-top: 10px;
+        }
+
+        button:hover {
+            background: #20BA5A;
+        }
+
+        button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+
+        .message {
+            margin-top: 20px;
+            padding: 12px;
+            border-radius: 8px;
+            text-align: center;
+            font-weight: 500;
+            display: none;
+        }
+
+        .message.success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+
+        .message.error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+
+        .message.show {
+            display: block;
+        }
+
+        .preview {
+            margin-top: 20px;
+            text-align: center;
+        }
+
+        .preview img {
+            max-width: 100%;
+            max-height: 200px;
+            border-radius: 8px;
+            margin-top: 10px;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <h1>📱 Enviar Sticker WhatsApp</h1>
+
+        <form id="stickerForm">
+            <div class="form-group">
+                <label for="numero">Número do WhatsApp:</label>
+                <input type="text" id="numero"
+                    placeholder="11999999999 (apenas números, código do Brasil será adicionado automaticamente)"
+                    required>
+            </div>
+
+            <div class="form-group">
+                <label for="gifUrl">URL do GIF:</label>
+                <input type="url" id="gifUrl" placeholder="https://exemplo.com/imagem.gif" required>
+            </div>
+
+            <div class="form-group">
+                <label for="stickerName">Nome do Sticker:</label>
+                <input type="text" id="stickerName" placeholder="Meu Sticker" required>
+            </div>
+
+            <div class="form-group">
+                <label for="stickerAuthor">Autor do Sticker:</label>
+                <input type="text" id="stickerAuthor" placeholder="Meu Nome" required>
+            </div>
+
+            <button type="submit" id="submitBtn">Enviar Sticker</button>
+        </form>
+
+        <div id="message" class="message"></div>
+
+        <div class="preview" id="preview"></div>
+    </div>
+
+    <script>
+        const form = document.getElementById('stickerForm');
+        const submitBtn = document.getElementById('submitBtn');
+        const messageDiv = document.getElementById('message');
+        const previewDiv = document.getElementById('preview');
+        const gifUrlInput = document.getElementById('gifUrl');
+
+        // Preview do GIF quando a URL é inserida
+        gifUrlInput.addEventListener('blur', function () {
+            const url = this.value.trim();
+            if (url) {
+                previewDiv.innerHTML = `<img src="${url}" alt="Preview do GIF" onerror="this.style.display='none'">`;
+            } else {
+                previewDiv.innerHTML = '';
+            }
+        });
+
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const numero = document.getElementById('numero').value.trim();
+            const gifUrl = document.getElementById('gifUrl').value.trim();
+            const stickerName = document.getElementById('stickerName').value.trim();
+            const stickerAuthor = document.getElementById('stickerAuthor').value.trim();
+
+            // Validação básica do número (deve conter apenas números)
+            if (!/^\d+$/.test(numero.replace(/\s+/g, ''))) {
+                showMessage('Por favor, insira um número válido (apenas dígitos)', 'error');
+                return;
+            }
+
+            // Desabilita o botão durante o envio
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'Enviando...';
+            hideMessage();
+
+            try {
+                const response = await fetch('http://localhost:3000/enviar-sticker', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        numero: numero.replace(/\s+/g, ''),
+                        gifUrl: gifUrl,
+                        stickerName: stickerName,
+                        stickerAuthor: stickerAuthor
+                    })
+                });
+
+                const data = await response.text();
+
+                if (response.ok) {
+                    showMessage('✅ Figurinha enviada com sucesso!', 'success');
+                    form.reset();
+                    previewDiv.innerHTML = '';
+                } else {
+                    showMessage('❌ Erro: ' + data, 'error');
+                }
+            } catch (error) {
+                showMessage('❌ Erro ao conectar com o servidor. Verifique se o servidor está rodando na porta 3000.', 'error');
+                console.error('Erro:', error);
+            } finally {
+                submitBtn.disabled = false;
+                submitBtn.textContent = 'Enviar Sticker';
+            }
+        });
+
+        function showMessage(text, type) {
+            messageDiv.textContent = text;
+            messageDiv.className = `message ${type} show`;
+        }
+
+        function hideMessage() {
+            messageDiv.className = 'message';
+        }
+    </script>
+</body>
+
+</html>

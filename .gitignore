@@ -1,0 +1,8 @@
+node_modules/
+auth/
+temp/
+data/
+*.log
+.env
+.DS_Store
+

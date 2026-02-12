@@ -1,0 +1,28 @@
+version: '3.8'
+
+services:
+  server:
+    build: .
+    container_name: wppsticker-server
+    ports:
+      - "3000:3000"
+    volumes:
+      # Hot reload - monta todo o código fonte do backend
+      - ./index.js:/app/index.js
+      - ./package.json:/app/package.json
+      - ./nodemon.json:/app/nodemon.json
+      - ./knexfile.js:/app/knexfile.js
+      - ./lib:/app/lib
+      - ./routes:/app/routes
+      - ./migrations:/app/migrations
+      # Pasta de autenticação do WhatsApp (persistente)
+      - ./auth:/app/auth
+      # Pasta temporária para processamento de vídeos
+      - ./temp:/app/temp
+      # Dados do SQLite (persistente)
+      - ./data:/app/data
+    environment:
+      - NODE_ENV=development
+      - CHOKIDAR_USEPOLLING=true
+    command: npx nodemon --legacy-watch --polling-interval 1000 index.js
+    restart: unless-stopped
