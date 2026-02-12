@@ -53,9 +53,11 @@ RUN npm install
 # Copia o código da aplicação
 COPY . .
 
-# Expõe a porta 3000
+# Entrypoint: roda migration antes de iniciar a app
+RUN chmod +x docker-entrypoint.sh
+
 EXPOSE 3000
 
-# Comando padrão (será sobrescrito pelo docker-compose para desenvolvimento)
+ENTRYPOINT ["./docker-entrypoint.sh"]
 CMD ["node", "index.js"]
 
