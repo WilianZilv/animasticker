@@ -7,7 +7,7 @@ const path = require('path');
 const https = require('https');
 const http = require('http');
 const { URL } = require('url');
-const { instagramGetUrl } = require('instagram-url-direct');
+const { getInstagramVideoUrl, ensurePoolReady } = require('./lib/instagramVideo');
 const { parseConvertParams, validateTimeRange } = require('./lib/convertUtils');
 const { runConvert, extractAudio } = require('./lib/ffmpeg');
 const { ensureGifForConvert } = require('./lib/imageUtils');
@@ -354,15 +354,8 @@ app.post('/download-instagram', async (req, res) => {
         const tempDir = path.join(__dirname, 'temp');
         await fs.mkdir(tempDir, { recursive: true });
 
-        // Obtém a URL direta do vídeo do Instagram
-        const result = await instagramGetUrl(instagramUrl);
-
-        if (!result || !result.url_list || result.url_list.length === 0) {
-            throw new Error('Não foi possível obter o vídeo do Instagram');
-        }
-
-        // Pega a primeira URL de vídeo (geralmente a melhor qualidade)
-        const videoUrl = result.url_list[0];
+        // Obtém a URL direta do vídeo do Instagram via Puppeteer (network intercept)
+        const videoUrl = await getInstagramVideoUrl(instagramUrl);
 
         // Baixa o vídeo
         videoPath = path.join(tempDir, `instagram-${Date.now()}.mp4`);
@@ -483,9 +476,12 @@ async function initializeWhatsApp() {
     }
 }
 
-// Inicia o servidor
-app.listen(3000, '0.0.0.0', () => {
-    console.log('Servidor rodando na porta 3000');
-    // Inicializa WhatsApp após o servidor estar pronto
-    initializeWhatsApp();
-});
+// Inicia o servidor após a pool de browsers estar pronta
+(async () => {
+    await ensurePoolReady();
+    console.log('Pool de browsers do Instagram iniciada');
+    app.listen(3000, '0.0.0.0', () => {
+        console.log('Servidor rodando na porta 3000');
+        initializeWhatsApp();
+    });
+})();
