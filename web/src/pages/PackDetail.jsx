@@ -3,6 +3,7 @@ import { useParams, Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import Layout from '../components/Layout'
 import StickerCardVideo from '../components/StickerCardVideo'
+import SendToFriendFallback from '../components/SendToFriendFallback'
 import { IconHeart, IconHeartFilled, IconSend } from '../components/Icons'
 
 export default function PackDetail() {
@@ -12,6 +13,7 @@ export default function PackDetail() {
   const [loading, setLoading] = useState(true)
   const [sendingId, setSendingId] = useState(null)
   const [sendError, setSendError] = useState(null)
+  const [limitExceededSticker, setLimitExceededSticker] = useState(null)
 
   useEffect(() => {
     if (!id) return
@@ -55,6 +57,7 @@ export default function PackDetail() {
     if (!user?.phone || sendingId) return
     setSendingId(s.id)
     setSendError(null)
+    setLimitExceededSticker(null)
     try {
       const res = await authFetch(`${API_URL}/enviar-sticker`, {
         method: 'POST',
@@ -70,7 +73,17 @@ export default function PackDetail() {
       if (res.ok) refreshUsage?.()
       else {
         const data = await res.json().catch(() => ({}))
-        setSendError(data.error || 'Erro ao enviar')
+        if (res.status === 429 && data.code === 'DAILY_LIMIT_REACHED') {
+          setLimitExceededSticker({
+            gifUrl: s.webm_url,
+            audioUrl: s.audio_url || null,
+            stickerName: 'Sticker',
+            stickerAuthor: user.nickname
+          })
+          setSendError(null)
+        } else {
+          setSendError(data.error || 'Erro ao enviar')
+        }
       }
     } catch {
       setSendError('Erro ao enviar')
@@ -84,6 +97,18 @@ export default function PackDetail() {
 
   return (
     <Layout>
+      {limitExceededSticker && (
+        <div className="mb-4">
+          <SendToFriendFallback
+            stickerData={limitExceededSticker}
+            onSuccess={() => { setLimitExceededSticker(null); refreshUsage?.() }}
+            onClose={() => setLimitExceededSticker(null)}
+            authFetch={authFetch}
+            API_URL={API_URL}
+            user={user}
+          />
+        </div>
+      )}
       {sendError && (
         <div className="mb-4 p-4 bg-red-50 border border-red-200 rounded-lg flex items-center justify-between gap-4">
           <p className="text-red-800 text-sm">{sendError}</p>

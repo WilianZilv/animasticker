@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { useParams, Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import Layout from '../components/Layout'
+import SendToFriendFallback from '../components/SendToFriendFallback'
 import { IconHeart, IconHeartFilled, IconSend, IconLock, IconGlobe, IconTrash, IconCheck, IconClose, IconSettings } from '../components/Icons'
 import StickerCardVideo from '../components/StickerCardVideo'
 import clsx from 'clsx'
@@ -118,12 +119,14 @@ export default function Profile() {
 
   const [sendingId, setSendingId] = useState(null)
   const [sendError, setSendError] = useState(null)
+  const [limitExceededSticker, setLimitExceededSticker] = useState(null)
   const handleSendToMe = async (e, s) => {
     e.preventDefault()
     e.stopPropagation()
     if (!authUser?.phone || sendingId) return
     setSendingId(s.id)
     setSendError(null)
+    setLimitExceededSticker(null)
     try {
       const res = await authFetch(`${API_URL}/enviar-sticker`, {
         method: 'POST',
@@ -139,7 +142,17 @@ export default function Profile() {
       if (res.ok) refreshUsage?.()
       else {
         const data = await res.json().catch(() => ({}))
-        setSendError(data.error || 'Erro ao enviar')
+        if (res.status === 429 && data.code === 'DAILY_LIMIT_REACHED') {
+          setLimitExceededSticker({
+            gifUrl: s.webm_url,
+            audioUrl: s.audio_url || null,
+            stickerName: 'Sticker',
+            stickerAuthor: authUser.nickname
+          })
+          setSendError(null)
+        } else {
+          setSendError(data.error || 'Erro ao enviar')
+        }
       }
     } catch {
       setSendError('Erro ao enviar')
@@ -275,6 +288,18 @@ export default function Profile() {
               <button onClick={() => setToast(null)} className="text-gray-400 hover:text-gray-600 p-1"><IconClose className="w-5 h-5" /></button>
             </div>
           </div>
+        </div>
+      )}
+      {limitExceededSticker && (
+        <div className="mb-4">
+          <SendToFriendFallback
+            stickerData={limitExceededSticker}
+            onSuccess={() => { setLimitExceededSticker(null); refreshUsage?.() }}
+            onClose={() => setLimitExceededSticker(null)}
+            authFetch={authFetch}
+            API_URL={API_URL}
+            user={authUser}
+          />
         </div>
       )}
       {sendError && (
