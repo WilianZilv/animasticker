@@ -7,16 +7,8 @@ const USER_KEY = 'wppsticker_user'
 
 export function resolveMediaUrl(url) {
   if (!url) return url
-  let a = url.replace("http://localhost:3000", "/api")
 
-  if (a.startsWith("/output") || a.startsWith("/api/output")) {
-    if (API_URL.startsWith("http")) {
-      const path = a.startsWith("/api") ? a.slice(4) : a
-      return `${API_URL.replace(/\/$/, "")}${path}`
-    }
-    return a.startsWith("/api") ? a : `/api${a}`
-  }
-  return a
+  return `${API_URL}/${url}`
 }
 
 const AuthContext = createContext(null)

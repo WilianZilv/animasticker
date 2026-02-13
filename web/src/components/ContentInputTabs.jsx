@@ -1,5 +1,5 @@
 import { useState, useRef } from 'react'
-import { IconSpinner, IconUpload, IconVideo } from './Icons'
+import { IconSpinner, IconDownload, IconVideo } from './Icons'
 
 function detectUrlType(url) {
   const u = url.trim().toLowerCase()
@@ -114,19 +114,10 @@ export default function ContentInputTabs({
             <button
               type="submit"
               disabled={!inputValue.trim() || isLoading}
-              className="px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed text-white rounded-lg text-sm font-medium transition-colors flex items-center gap-2"
+              title={isLoading ? 'Carregando...' : 'Carregar'}
+              className="w-10 h-10 flex items-center justify-center bg-blue-600 hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed text-white rounded-lg text-sm font-medium transition-colors"
             >
-              {isLoading ? (
-                <>
-                  <IconSpinner className="w-4 h-4" />
-                  Carregando...
-                </>
-              ) : (
-                <>
-                  <IconUpload className="w-4 h-4" />
-                  Carregar
-                </>
-              )}
+              {isLoading ? <IconSpinner className="w-4 h-4" /> : <IconDownload className="w-4 h-4" />}
             </button>
           </div>
           {urlType && (

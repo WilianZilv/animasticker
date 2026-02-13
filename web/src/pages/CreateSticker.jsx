@@ -20,7 +20,6 @@ export default function CreateSticker() {
   const [isDraggingEnd, setIsDraggingEnd] = useState(false)
   const [isDraggingRange, setIsDraggingRange] = useState(false)
   const [dragOffset, setDragOffset] = useState(0)
-  const [isPlaying, setIsPlaying] = useState(false)
   const [webmUrl, setWebmUrl] = useState(null)
   const [audioUrl, setAudioUrl] = useState(null)
   const [isConverting, setIsConverting] = useState(false)
@@ -48,7 +47,19 @@ export default function CreateSticker() {
 
   const videoRef = useRef(null)
   const timelineRef = useRef(null)
+  const cropContainerRef = useRef(null)
+  const [containerReady, setContainerReady] = useState(false)
   const OUTPUT_MAX_DURATION = 5
+
+  useEffect(() => {
+    setContainerReady(false)
+    const el = cropContainerRef.current
+    if (!el || !videoUrl) return
+    const ro = new ResizeObserver(() => setContainerReady(true))
+    ro.observe(el)
+    const fallback = requestAnimationFrame(() => requestAnimationFrame(() => setContainerReady(true)))
+    return () => { ro.disconnect(); cancelAnimationFrame(fallback) }
+  }, [videoUrl])
 
   const maxSelectableDuration = useMemo(() => {
     return Math.min(videoDuration || 0, OUTPUT_MAX_DURATION * videoSpeed)
@@ -148,17 +159,6 @@ export default function CreateSticker() {
     return () => { if (currentPreviewUrl) URL.revokeObjectURL(currentPreviewUrl) }
   }, [overlayText, videoUrl])
 
-  const initVideoMetadata = useCallback((url) => {
-    const video = document.createElement('video')
-    video.src = url
-    video.onloadedmetadata = () => {
-      setVideoDuration(video.duration)
-      setVideoAspectRatio(video.videoWidth / video.videoHeight)
-      setStartTime(0)
-      setEndTime(Math.min(video.duration, OUTPUT_MAX_DURATION * videoSpeed))
-    }
-  }, [videoSpeed])
-
   const handleLoadFromUrlContent = useCallback(async ({ url, type, file }) => {
     setIsLoadingContent(true)
     setConversionError(null)
@@ -202,13 +202,19 @@ export default function CreateSticker() {
       setSourceType(type)
       setCropOffsetY(0.5)
       setCropZoom(1)
-      initVideoMetadata(resolveMediaUrl(data[urlKey]))
+      const dur = data.duration ?? 0
+      const w = data.width ?? 200
+      const h = data.height ?? 200
+      setVideoDuration(dur)
+      setVideoAspectRatio(w && h ? w / h : 1)
+      setStartTime(0)
+      setEndTime(Math.min(dur, OUTPUT_MAX_DURATION * videoSpeed))
     } catch (error) {
       setConversionError(error.message)
     } finally {
       setIsLoadingContent(false)
     }
-  }, [initVideoMetadata, API_URL])
+  }, [API_URL, videoSpeed])
 
   const hasContentToConvert = videoUrl !== null
 
@@ -267,11 +273,13 @@ export default function CreateSticker() {
     document.addEventListener('mouseup', handleUp)
     document.addEventListener('touchmove', handleMove, { passive: false })
     document.addEventListener('touchend', handleUp)
+    document.addEventListener('touchcancel', handleUp)
     return () => {
       document.removeEventListener('mousemove', handleMove)
       document.removeEventListener('mouseup', handleUp)
       document.removeEventListener('touchmove', handleMove)
       document.removeEventListener('touchend', handleUp)
+      document.removeEventListener('touchcancel', handleUp)
     }
   }, [isDraggingCrop, cropDragStartY, cropDragStartOffsetY, videoAspectRatio, cropZoom])
 
@@ -288,10 +296,11 @@ export default function CreateSticker() {
 
   const getCropSquareStyle = () => {
     if (!videoRef.current || !videoAspectRatio) return { display: 'none' }
-    const container = videoRef.current.parentElement
-    if (!container) return { display: 'none' }
-    const containerWidth = container.clientWidth
-    const containerHeight = container.clientHeight
+    const container = cropContainerRef.current || videoRef.current?.parentElement
+    if (!container || !containerReady) return { display: 'none' }
+    const rect = container.getBoundingClientRect()
+    const containerWidth = rect.width
+    const containerHeight = rect.height
     let videoDisplayWidth, videoDisplayHeight
     if (videoAspectRatio > containerWidth / containerHeight) {
       videoDisplayWidth = containerWidth
@@ -315,7 +324,8 @@ export default function CreateSticker() {
       border: '1px solid #60a5fa',
       borderRadius: '4px',
       boxShadow: '0 0 0 2px rgba(0, 0, 0, 0.5), 0 0 20px rgba(96, 165, 250, 0.5)',
-      pointerEvents: 'none',
+      pointerEvents: 'auto',
+      cursor: 'move',
       zIndex: 20
     }
   }
@@ -522,29 +532,12 @@ export default function CreateSticker() {
     }
   }, [isDraggingStart, isDraggingEnd, isDraggingRange, videoDuration, startTime, endTime, dragOffset, getTimeFromPosition, maxSelectableDuration])
 
-  const handlePlay = () => {
-    if (videoRef.current) {
-      videoRef.current.currentTime = startTime
-      videoRef.current.play()
-      setIsPlaying(true)
-    }
-  }
-
-  const handlePause = () => {
-    if (videoRef.current) {
-      videoRef.current.pause()
-      setIsPlaying(false)
-    }
-  }
-
   useEffect(() => {
     const video = videoRef.current
     if (!video) return
     const handleTimeUpdate = () => {
       if (video.currentTime >= endTime) {
-        video.pause()
         video.currentTime = startTime
-        setIsPlaying(false)
       }
     }
     video.addEventListener('timeupdate', handleTimeUpdate)
@@ -592,15 +585,18 @@ export default function CreateSticker() {
               <span className="w-7 h-7 bg-slate-200 rounded text-slate-600 text-xs font-semibold flex items-center justify-center">1</span>
               <h3 className="text-sm font-semibold text-gray-800">Original</h3>
             </div>
-            <div className="h-[190px] flex items-center justify-center bg-black rounded-lg overflow-hidden border border-gray-200 relative max-w-md mx-auto">
-              <video ref={videoRef} src={resolveMediaUrl(videoUrl)} className="w-full h-full object-contain rounded-xl" muted playsInline />
-              <div className="absolute inset-0 cursor-move z-20 touch-manipulation" onMouseDown={handleCropDragStart} onTouchStart={(e) => { e.preventDefault(); handleCropDragStart(e.nativeEvent); }}>
-                <div className="absolute" style={getCropSquareStyle()}>
-                  <div className="absolute top-0 left-0 w-4 h-4 border-t-2 border-l-2 border-blue-400" />
-                  <div className="absolute top-0 right-0 w-4 h-4 border-t-2 border-r-2 border-blue-400" />
-                  <div className="absolute bottom-0 left-0 w-4 h-4 border-b-2 border-l-2 border-blue-400" />
-                  <div className="absolute bottom-0 right-0 w-4 h-4 border-b-2 border-r-2 border-blue-400" />
-                </div>
+            <div ref={cropContainerRef} className="h-[190px] flex items-center justify-center bg-black rounded-lg overflow-hidden border border-gray-200 relative max-w-md mx-auto">
+              <video ref={videoRef} src={resolveMediaUrl(videoUrl)} className="w-full h-full object-contain rounded-xl" muted playsInline autoPlay loop preload="auto" />
+              <div
+                className="absolute z-20 touch-none select-none"
+                style={{ ...getCropSquareStyle(), touchAction: 'none' }}
+                onMouseDown={handleCropDragStart}
+                onTouchStart={(e) => { e.preventDefault(); handleCropDragStart(e); }}
+              >
+                <div className="absolute top-0 left-0 w-4 h-4 border-t-2 border-l-2 border-blue-400" />
+                <div className="absolute top-0 right-0 w-4 h-4 border-t-2 border-r-2 border-blue-400" />
+                <div className="absolute bottom-0 left-0 w-4 h-4 border-b-2 border-l-2 border-blue-400" />
+                <div className="absolute bottom-0 right-0 w-4 h-4 border-b-2 border-r-2 border-blue-400" />
               </div>
               {overlayPreviewUrl && (
                 <img src={overlayPreviewUrl} alt="Overlay preview" className="absolute pointer-events-none w-full h-full object-contain mix-blend-normal z-15" />
@@ -623,13 +619,8 @@ export default function CreateSticker() {
                 <option value={0.5}>0.5x</option><option value={1}>1x</option><option value={1.25}>1.25x</option><option value={1.5}>1.5x</option><option value={2}>2x</option><option value={2.5}>2.5x</option><option value={3}>3x</option>
               </select>
             </div>
-            <p className="text-xs text-gray-500">O texto aparecerá na parte inferior do vídeo</p>
             <div className="flex flex-wrap gap-2">
-              {!isPlaying ? (
-                <button onClick={handlePlay} className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-sm font-medium flex items-center gap-2"><IconPlay className="w-4 h-4" />Reproduzir</button>
-              ) : (
-                <button onClick={handlePause} className="px-4 py-2 bg-slate-600 hover:bg-slate-700 text-white rounded-lg text-sm font-medium flex items-center gap-2"><IconPause className="w-4 h-4" />Pausar</button>
-              )}
+
               <button onClick={handleConvert} disabled={isConverting || !hasContentToConvert} className="px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed text-white rounded-lg text-sm font-medium flex items-center gap-2">
                 {isConverting ? <><IconSpinner className="w-4 h-4" />Convertendo...</> : <><IconSettings className="w-4 h-4" />Converter</>}
               </button>

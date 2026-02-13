@@ -9,7 +9,7 @@ const http = require('http');
 const { URL } = require('url');
 const { getInstagramVideoUrl, ensurePoolReady } = require('./lib/instagramVideo');
 const { parseConvertParams, validateTimeRange } = require('./lib/convertUtils');
-const { runConvert, extractAudio, hasAudioStream } = require('./lib/ffmpeg');
+const { runConvert, extractAudio, hasAudioStream, getVideoMetadata, reencodeForPreview } = require('./lib/ffmpeg');
 const { ensureGifForConvert } = require('./lib/imageUtils');
 const whatsapp = require('./lib/whatsapp');
 const app = express();
@@ -105,7 +105,16 @@ app.use((req, res, next) => {
 app.post('/stripe/webhook', express.raw({ type: 'application/json' }), require('./routes/stripe').handleWebhook);
 
 app.use(express.json());
-app.use(express.static('temp')); // Serve arquivos estáticos da pasta temp
+app.use((req, res, next) => {
+    const ext = path.extname(req.path).toLowerCase();
+    if (['.mp4', '.webm', '.m4a'].includes(ext)) {
+        const types = { '.mp4': 'video/mp4', '.webm': 'video/webm', '.m4a': 'audio/mp4' };
+        res.setHeader('Content-Type', types[ext]);
+        res.setHeader('Accept-Ranges', 'bytes');
+    }
+    next();
+});
+app.use(express.static('temp'));
 
 // Auth routes
 app.use('/auth', require('./routes/auth'));
@@ -285,11 +294,14 @@ app.post('/converter-gif', async (req, res) => {
 
         const outputFilename = path.basename(outputPath);
         const webmUrl = `/${outputFilename}`;
+        const metadata = preview ? await getVideoMetadata(outputPath) : null;
         await fs.unlink(gifPath).catch(() => { });
         if (inputPathForConvert && inputPathForConvert !== gifPath) await fs.unlink(inputPathForConvert).catch(() => { });
         if (overlayPath) await fs.unlink(overlayPath).catch(() => { });
 
-        res.json({ success: true, webmUrl, audioUrl: null, filename: outputFilename });
+        const json = { success: true, webmUrl, audioUrl: null, filename: outputFilename };
+        if (metadata?.duration) Object.assign(json, { duration: metadata.duration, width: metadata.width, height: metadata.height });
+        res.json(json);
     } catch (error) {
         console.error('Erro ao converter GIF:', error);
         if (gifPath) await fs.unlink(gifPath).catch(() => { });
@@ -325,7 +337,8 @@ app.post('/download-video', async (req, res) => {
         await fs.access(videoPath);
         const filename = path.basename(videoPath);
         const localUrl = `/${filename}`;
-        res.json({ success: true, videoUrl: localUrl, filename });
+        const metadata = await getVideoMetadata(videoPath);
+        res.json({ success: true, videoUrl: localUrl, filename, duration: metadata.duration, width: metadata.width, height: metadata.height });
     } catch (error) {
         console.error('Erro ao baixar vídeo:', error);
         if (videoPath) await fs.unlink(videoPath).catch(() => { });
@@ -357,26 +370,29 @@ app.post('/download-instagram', async (req, res) => {
         // Obtém a URL direta do vídeo do Instagram via Puppeteer (network intercept)
         const videoUrl = await getInstagramVideoUrl(instagramUrl);
 
-        // Baixa o vídeo
-        videoPath = path.join(tempDir, `instagram-${Date.now()}.mp4`);
-        await downloadFile(videoUrl, videoPath);
-
-        // Verifica se o arquivo foi baixado
+        const rawPath = path.join(tempDir, `instagram-raw-${Date.now()}.mp4`);
+        await downloadFile(videoUrl, rawPath);
         try {
-            await fs.access(videoPath);
+            await fs.access(rawPath);
         } catch {
             throw new Error('Falha ao baixar vídeo do Instagram');
         }
 
-        // Gera o nome do arquivo para URL
-        const videoFilename = path.basename(videoPath);
-        const videoUrlLocal = `${process.env.API_BASE_URL}/${videoFilename}`;
+        videoPath = path.join(tempDir, `instagram-${Date.now()}.mp4`);
+        await reencodeForPreview(rawPath, videoPath);
+        await fs.unlink(rawPath).catch(() => {});
 
-        // Retorna a URL do vídeo baixado
+        const videoFilename = path.basename(videoPath);
+        const videoUrlLocal = `/${videoFilename}`.replace(/\/+/g, '/');
+        const metadata = await getVideoMetadata(videoPath);
+
         res.json({
             success: true,
             videoUrl: videoUrlLocal,
-            filename: videoFilename
+            filename: videoFilename,
+            duration: metadata.duration,
+            width: metadata.width,
+            height: metadata.height
         });
 
     } catch (error) {
@@ -412,8 +428,7 @@ app.post('/converter-url', async (req, res) => {
     try {
         const tempDir = path.join(__dirname, 'temp');
         await fs.mkdir(tempDir, { recursive: true });
-        const urlParts = new URL(videoUrl);
-        const filename = urlParts.pathname.split('/').pop();
+        const filename = videoUrl.startsWith('/') ? videoUrl.split('/').pop() : new URL(videoUrl).pathname.split('/').pop();
         videoPath = path.join(tempDir, filename);
         try {
             await fs.access(videoPath);
