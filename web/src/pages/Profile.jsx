@@ -356,6 +356,12 @@ export default function Profile() {
             {stickers.map((s) => (
               <div key={s.id} className="block">
                 <div className="bg-white shadow-sm border border-gray-200 overflow-hidden relative">
+                  <div
+                    className="absolute top-2 left-2 z-10 p-1.5 rounded-lg bg-black/50 text-white"
+                    title={s.is_public ? 'Público' : 'Privado'}
+                  >
+                    {s.is_public ? <IconGlobe className="w-4 h-4" /> : <IconLock className="w-4 h-4" />}
+                  </div>
                   {isOwnProfile && (
                     <button
                       onClick={(e) => { e.preventDefault(); e.stopPropagation(); setSettingsSticker(s); setCreatingPack(false); setNewPackName('') }}
