@@ -9,7 +9,7 @@ const http = require('http');
 const { URL } = require('url');
 const { getInstagramVideoUrl, ensurePoolReady } = require('./lib/instagramVideo');
 const { parseConvertParams, validateTimeRange } = require('./lib/convertUtils');
-const { runConvert, extractAudio } = require('./lib/ffmpeg');
+const { runConvert, extractAudio, hasAudioStream } = require('./lib/ffmpeg');
 const { ensureGifForConvert } = require('./lib/imageUtils');
 const whatsapp = require('./lib/whatsapp');
 const app = express();
@@ -427,6 +427,7 @@ app.post('/converter-url', async (req, res) => {
             await fs.writeFile(overlayPath, Buffer.from(overlay, 'base64'));
         }
 
+        const hasAudio = await hasAudioStream(videoPath);
         const outputPath = path.join(tempDir, `output-url-${Date.now()}.webm`);
         await runConvert({
             inputPath: videoPath,
@@ -437,7 +438,7 @@ app.post('/converter-url', async (req, res) => {
             cropYNormalized,
             cropZoom,
             videoSpeed,
-            hasAudio: true
+            hasAudio
         });
 
         const audioUrl = await extractAudio(outputPath);
