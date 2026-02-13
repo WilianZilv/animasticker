@@ -10,7 +10,7 @@ services:
       - "80:80"
       - "443:443"
     volumes:
-      - ./cert.crt:/etc/nginx/cert.crt:ro
+      - ./cert.pem:/etc/nginx/cert.pem:ro
       - ./cert.key:/etc/nginx/cert.key:ro
     depends_on:
       - server
