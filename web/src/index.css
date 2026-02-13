@@ -1,5 +1,10 @@
 @import "tailwindcss";
 
+/* Impede zoom no iOS (double-tap e pinch) */
+html, body {
+  touch-action: manipulation;
+}
+
 @keyframes slide-in {
   from {
     transform: translateX(100%);

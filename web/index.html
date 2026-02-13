@@ -9,6 +9,19 @@
   </head>
   <body>
     <div id="root"></div>
+    <script>
+      // Impede pinch zoom no iOS (gesture events + touch com 2+ dedos)
+      (function() {
+        function preventZoom(e) {
+          if (e.touches && e.touches.length > 1) e.preventDefault();
+        }
+        document.addEventListener('touchstart', preventZoom, { passive: false });
+        document.addEventListener('touchmove', preventZoom, { passive: false });
+        document.addEventListener('gesturestart', function(e) { e.preventDefault(); });
+        document.addEventListener('gesturechange', function(e) { e.preventDefault(); });
+        document.addEventListener('gestureend', function(e) { e.preventDefault(); });
+      })();
+    </script>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>
