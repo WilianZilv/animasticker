@@ -370,7 +370,7 @@ app.post('/download-instagram', async (req, res) => {
 
         // Gera o nome do arquivo para URL
         const videoFilename = path.basename(videoPath);
-        const videoUrlLocal = `/${videoFilename}`;
+        const videoUrlLocal = `${process.env.API_BASE_URL}/${videoFilename}`;
 
         // Retorna a URL do vídeo baixado
         res.json({
