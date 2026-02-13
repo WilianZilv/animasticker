@@ -198,7 +198,7 @@ export default function CreateSticker() {
       setSourceType(type)
       setCropOffsetY(0.5)
       setCropZoom(1)
-      initVideoMetadata(data[urlKey])
+      initVideoMetadata(resolveMediaUrl(data[urlKey]))
     } catch (error) {
       setConversionError(error.message)
     } finally {
