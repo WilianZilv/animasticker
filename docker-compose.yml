@@ -8,6 +8,10 @@ services:
     container_name: animasticker-nginx
     ports:
       - "80:80"
+      - "443:443"
+    volumes:
+      - ./cert.crt:/etc/nginx/cert.crt:ro
+      - ./cert.key:/etc/nginx/cert.key:ro
     depends_on:
       - server
     restart: unless-stopped
@@ -15,8 +19,6 @@ services:
   server:
     build: .
     container_name: wppsticker-server
-    ports:
-      - "3000:3000"
     volumes:
       # Hot reload - monta todo o código fonte do backend
       - ./.env:/app/.env
