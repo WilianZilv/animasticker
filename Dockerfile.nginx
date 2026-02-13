@@ -8,7 +8,7 @@ RUN npm ci
 
 COPY web/ ./
 # api.animasticker.com para subdomínio (use hosts: 127.0.0.1 animasticker.com api.animasticker.com)
-ARG VITE_API_URL=http://api.animasticker.com
+ARG VITE_API_URL=https://api.animasticker.com
 ENV VITE_API_URL=$VITE_API_URL
 RUN npm run build
 
