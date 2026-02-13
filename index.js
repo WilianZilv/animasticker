@@ -10,6 +10,7 @@ const { URL } = require('url');
 const { instagramGetUrl } = require('instagram-url-direct');
 const { parseConvertParams, validateTimeRange } = require('./lib/convertUtils');
 const { runConvert, extractAudio } = require('./lib/ffmpeg');
+const { ensureGifForConvert } = require('./lib/imageUtils');
 const whatsapp = require('./lib/whatsapp');
 const app = express();
 
@@ -80,10 +81,10 @@ const upload = multer({
 const uploadTemp = multer({
     storage: storage,
     fileFilter: (req, file, cb) => {
-        if (file.mimetype.startsWith('video/') || file.mimetype === 'image/gif') {
+        if (file.mimetype.startsWith('video/') || file.mimetype === 'image/gif' || file.mimetype === 'image/webp') {
             cb(null, true);
         } else {
-            cb(new Error('Apenas vídeos ou GIF são permitidos!'));
+            cb(new Error('Apenas vídeos, GIF ou WebP são permitidos!'));
         }
     },
 });
@@ -252,6 +253,7 @@ app.post('/converter-gif', async (req, res) => {
     const { startTime, duration } = timeResult;
 
     let gifPath = null;
+    let inputPathForConvert = null; // gif ou webp convertido
     let overlayPath = null;
     try {
         const tempDir = path.join(__dirname, 'temp');
@@ -260,6 +262,9 @@ app.post('/converter-gif', async (req, res) => {
         await downloadFile(gifUrl, gifPath);
         await fs.access(gifPath);
 
+        // WebP animado não é suportado pelo FFmpeg; converte para GIF via ImageMagick
+        inputPathForConvert = await ensureGifForConvert(gifPath, tempDir);
+
         if (overlay) {
             overlayPath = path.join(tempDir, `overlay-gif-${Date.now()}.png`);
             await fs.writeFile(overlayPath, Buffer.from(overlay, 'base64'));
@@ -267,7 +272,7 @@ app.post('/converter-gif', async (req, res) => {
 
         const outputPath = path.join(tempDir, `output-gif-${Date.now()}.webm`);
         await runConvert({
-            inputPath: gifPath,
+            inputPath: inputPathForConvert,
             overlayPath,
             outputPath,
             startTime,
@@ -281,12 +286,14 @@ app.post('/converter-gif', async (req, res) => {
         const outputFilename = path.basename(outputPath);
         const webmUrl = `/${outputFilename}`;
         await fs.unlink(gifPath).catch(() => { });
+        if (inputPathForConvert && inputPathForConvert !== gifPath) await fs.unlink(inputPathForConvert).catch(() => { });
         if (overlayPath) await fs.unlink(overlayPath).catch(() => { });
 
         res.json({ success: true, webmUrl, audioUrl: null, filename: outputFilename });
     } catch (error) {
         console.error('Erro ao converter GIF:', error);
         if (gifPath) await fs.unlink(gifPath).catch(() => { });
+        if (inputPathForConvert && inputPathForConvert !== gifPath) await fs.unlink(inputPathForConvert).catch(() => { });
         if (overlayPath) await fs.unlink(overlayPath).catch(() => { });
         res.status(500).json({ error: 'Erro ao processar GIF', details: error.message });
     }

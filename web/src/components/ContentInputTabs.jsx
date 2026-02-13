@@ -4,7 +4,7 @@ import { IconSpinner, IconUpload, IconVideo } from './Icons'
 function detectUrlType(url) {
   const u = url.trim().toLowerCase()
   if (u.includes('instagram.com') || u.includes('instagr.am')) return 'instagram'
-  if (u.includes('.gif') || u.includes('giphy.com') || u.includes('tenor.com') || u.includes('gfycat.com')) return 'gif'
+  if (u.includes('.gif') || u.includes('.webp') || u.includes('giphy.com') || u.includes('tenor.com') || u.includes('gfycat.com')) return 'gif'
   try {
     new URL(url)
     return 'video'
@@ -41,12 +41,12 @@ export default function ContentInputTabs({
     const file = e.target.files?.[0]
     if (!file) return
 
-    if (file.type === 'image/gif') {
+    if (file.type === 'image/gif' || file.type === 'image/webp') {
       onLoadFromUrl({ file, type: 'gif' })
     } else if (file.type.startsWith('video/')) {
       onVideoUpload(file)
     } else {
-      alert('Formato não suportado. Use vídeo ou GIF.')
+      alert('Formato não suportado. Use vídeo, GIF ou WebP.')
     }
     e.target.value = ''
   }
@@ -67,12 +67,12 @@ export default function ContentInputTabs({
     const file = e.dataTransfer?.files?.[0]
     if (!file) return
 
-    if (file.type === 'image/gif') {
+    if (file.type === 'image/gif' || file.type === 'image/webp') {
       onLoadFromUrl({ file, type: 'gif' })
     } else if (file.type.startsWith('video/')) {
       onVideoUpload(file)
     } else {
-      alert('Formato não suportado. Use vídeo ou GIF.')
+      alert('Formato não suportado. Use vídeo, GIF ou WebP.')
     }
   }
 
@@ -141,7 +141,7 @@ export default function ContentInputTabs({
           <input
             ref={fileInputRef}
             type="file"
-            accept="video/*,image/gif"
+            accept="video/*,image/gif,image/webp"
             onChange={handleFileChange}
             className="hidden"
           />

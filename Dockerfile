@@ -3,6 +3,7 @@ FROM node:20-slim
 # Instala ffmpeg e dependências do Puppeteer headless
 RUN apt-get update && apt-get install -y \
     ffmpeg \
+    imagemagick \
     gconf-service \
     libgbm-dev \
     libasound2 \
