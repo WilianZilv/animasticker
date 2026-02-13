@@ -7,10 +7,7 @@ services:
       dockerfile: Dockerfile.nginx
     container_name: animasticker-nginx
     ports:
-      - "443:443"
-    volumes:
-      - ./cert.pem:/etc/nginx/certs/cert.pem:ro
-      - ./cert.key:/etc/nginx/certs/cert.key:ro
+      - "80:80"
     depends_on:
       - server
     restart: unless-stopped
