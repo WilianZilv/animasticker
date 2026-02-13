@@ -4,11 +4,13 @@ import ContentInputTabs from '../components/ContentInputTabs'
 import Timeline from '../components/Timeline'
 import Layout from '../components/Layout'
 import SendToFriendFallback from '../components/SendToFriendFallback'
-import { IconCheck, IconClose, IconPlay, IconPause, IconSpinner, IconSettings, IconAudio, IconSend, IconWarning, IconZoom } from '../components/Icons'
+import { useToast } from '../context/ToastContext'
+import { IconCheck, IconPlay, IconPause, IconSpinner, IconSettings, IconAudio, IconSend, IconWarning, IconZoom, IconGlobe, IconLock } from '../components/Icons'
 import { useAuth } from '../context/AuthContext'
 
 export default function CreateSticker() {
   const { user, API_URL, authFetch, openAuthDialog, resolveMediaUrl, usage, refreshUsage } = useAuth()
+  const { showToast } = useToast()
   const [videoUrl, setVideoUrl] = useState(null)
   const [videoFile, setVideoFile] = useState(null)
   const [videoDuration, setVideoDuration] = useState(0)
@@ -24,10 +26,10 @@ export default function CreateSticker() {
   const [isConverting, setIsConverting] = useState(false)
   const [conversionError, setConversionError] = useState(null)
   const [isSending, setIsSending] = useState(false)
-  const [notification, setNotification] = useState(null)
   const [overlayText, setOverlayText] = useState('')
   const [overlayPreviewUrl, setOverlayPreviewUrl] = useState(null)
-  const [sendAudio, setSendAudio] = useState(true)
+  const [sendAudio, setSendAudio] = useState(false)
+  const [isPublic, setIsPublic] = useState(true)
   const [cropOffsetY, setCropOffsetY] = useState(0.5)
   const [cropZoom, setCropZoom] = useState(1)
   const [isDraggingCrop, setIsDraggingCrop] = useState(false)
@@ -63,7 +65,7 @@ export default function CreateSticker() {
     setVideoFile(file)
     setWebmUrl(null)
     setAudioUrl(null)
-    setSendAudio(true)
+    setSendAudio(false)
     setConversionError(null)
     setOverlayText('')
     setOriginalGifUrl(null)
@@ -370,7 +372,6 @@ export default function CreateSticker() {
     }
     if (!webmUrl || !user?.phone || isSending) return
     setIsSending(true)
-    setNotification(null)
     try {
       let packId = selectedPackId && selectedPackId.trim() ? selectedPackId : null
       if (creatingPack && newPackName.trim()) {
@@ -389,7 +390,8 @@ export default function CreateSticker() {
         body: JSON.stringify({
           webmUrl,
           audioUrl: sendAudio ? audioUrl : null,
-          packId
+          packId,
+          isPublic
         })
       })
       if (!saveRes.ok) {
@@ -421,21 +423,14 @@ export default function CreateSticker() {
         }
       } else {
         refreshUsage?.()
-        setNotification({ type: 'success', message: 'Sticker enviado com sucesso! 🎉' })
+        showToast('success', 'Sticker enviado com sucesso!')
       }
     } catch (error) {
-      setNotification({ type: 'error', message: 'Erro: ' + error.message })
+      showToast('error', error.message)
     } finally {
       setIsSending(false)
     }
   }
-
-  useEffect(() => {
-    if (notification) {
-      const t = setTimeout(() => setNotification(null), 5000)
-      return () => clearTimeout(t)
-    }
-  }, [notification])
 
   useEffect(() => {
     if (!user) return
@@ -566,22 +561,6 @@ export default function CreateSticker() {
 
   return (
     <Layout>
-      {notification && (
-        <div className="fixed top-4 right-4 z-50 animate-slide-in">
-          <div className={`rounded-lg shadow-lg p-4 min-w-[300px] max-w-md border ${notification.type === 'success' ? 'bg-emerald-50 border-emerald-200' : 'bg-red-50 border-red-200'}`}>
-            <div className="flex items-center gap-3">
-              <div className={`w-10 h-10 rounded-full flex items-center justify-center text-white ${notification.type === 'success' ? 'bg-emerald-500' : 'bg-red-500'}`}>
-                {notification.type === 'success' ? <IconCheck className="w-6 h-6" /> : <IconClose className="w-6 h-6" />}
-              </div>
-              <div className="flex-1">
-                <p className={`font-medium text-sm ${notification.type === 'success' ? 'text-emerald-800' : 'text-red-800'}`}>{notification.message}</p>
-              </div>
-              <button onClick={() => setNotification(null)} className="text-gray-400 hover:text-gray-600 p-1"><IconClose className="w-5 h-5" /></button>
-            </div>
-          </div>
-        </div>
-      )}
-
       {limitExceededSticker && (
         <div className="mb-4">
           <SendToFriendFallback
@@ -705,10 +684,35 @@ export default function CreateSticker() {
                 <button onClick={handleSendSticker} disabled={isSending} className={`px-4 py-2 rounded-lg text-sm font-medium flex items-center gap-2 ${isSending ? 'bg-gray-400 cursor-not-allowed text-white' : 'bg-emerald-600 hover:bg-emerald-700 text-white'}`}>
                   {isSending ? <><IconSpinner className="w-4 h-4" />Enviando...</> : <><IconSend className="w-4 h-4" />Enviar Sticker</>}
                 </button>
-                <label className="flex items-center gap-2 cursor-pointer">
-                  <input type="checkbox" checked={sendAudio} onChange={(e) => setSendAudio(e.target.checked)} disabled={isSending || !audioUrl} className="w-4 h-4 rounded border-gray-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer disabled:opacity-50" />
-                  <span className={`text-sm flex items-center gap-1.5 ${audioUrl ? 'text-gray-700' : 'text-gray-400'} ${isSending ? 'opacity-50' : ''}`}><IconAudio className="w-4 h-4" />{audioUrl ? 'Enviar áudio junto' : 'Áudio não disponível'}</span>
-                </label>
+                <div className="flex flex-wrap items-center gap-4">
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input type="checkbox" checked={sendAudio} onChange={(e) => setSendAudio(e.target.checked)} disabled={isSending || !audioUrl} className="w-4 h-4 rounded border-gray-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer disabled:opacity-50" />
+                    <span className={`text-sm flex items-center gap-1.5 ${audioUrl ? 'text-gray-700' : 'text-gray-400'} ${isSending ? 'opacity-50' : ''}`}><IconAudio className="w-4 h-4" />{audioUrl ? 'Enviar áudio junto' : 'Áudio não disponível'}</span>
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm text-gray-700">Visibilidade:</span>
+                    <div className="flex rounded-lg border border-gray-200 p-0.5 bg-gray-50">
+                      <button
+                        type="button"
+                        onClick={() => setIsPublic(true)}
+                        disabled={isSending}
+                        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-colors disabled:opacity-50 ${isPublic ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-600 hover:text-gray-900'}`}
+                      >
+                        <IconGlobe className="w-4 h-4" />
+                        Público
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setIsPublic(false)}
+                        disabled={isSending}
+                        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-colors disabled:opacity-50 ${!isPublic ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-600 hover:text-gray-900'}`}
+                      >
+                        <IconLock className="w-4 h-4" />
+                        Privado
+                      </button>
+                    </div>
+                  </div>
+                </div>
               </div>
             )}
           </div>

@@ -48,7 +48,7 @@ router.use(authMiddleware);
 
 router.post('/', async (req, res) => {
   try {
-    const { webmUrl, audioUrl, packId, name } = req.body;
+    const { webmUrl, audioUrl, packId, name, isPublic } = req.body;
     if (!webmUrl || typeof webmUrl !== 'string' || !webmUrl.trim()) {
       return res.status(400).json({ error: 'webmUrl é obrigatório' });
     }
@@ -58,7 +58,7 @@ router.post('/', async (req, res) => {
       user_id: req.user.id,
       webm_url: webmUrl.trim(),
       audio_url: audioUrl && typeof audioUrl === 'string' ? audioUrl.trim() : null,
-      is_public: false,
+      is_public: isPublic === false ? false : true,
     });
     if (packId && typeof packId === 'string' && packId.trim()) {
       const pack = await db('packs').where({ id: packId.trim(), user_id: req.user.id }).first();

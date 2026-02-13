@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
+import { useToast } from '../context/ToastContext'
 import Layout from '../components/Layout'
 import StickerCardVideo from '../components/StickerCardVideo'
 import SendToFriendFallback from '../components/SendToFriendFallback'
@@ -9,6 +10,7 @@ import { IconHeart, IconHeartFilled, IconSend } from '../components/Icons'
 export default function PackDetail() {
   const { id } = useParams()
   const { user, authFetch, API_URL, openAuthDialog, resolveMediaUrl, refreshUsage } = useAuth()
+  const { showToast } = useToast()
   const [pack, setPack] = useState(null)
   const [loading, setLoading] = useState(true)
   const [sendingId, setSendingId] = useState(null)
@@ -70,8 +72,10 @@ export default function PackDetail() {
           stickerAuthor: user.nickname
         })
       })
-      if (res.ok) refreshUsage?.()
-      else {
+      if (res.ok) {
+        refreshUsage?.()
+        showToast('success', 'Figurinha enviada!')
+      } else {
         const data = await res.json().catch(() => ({}))
         if (res.status === 429 && data.code === 'DAILY_LIMIT_REACHED') {
           setLimitExceededSticker({

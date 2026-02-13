@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
+import { useToast } from '../context/ToastContext'
 import Layout from '../components/Layout'
 import StickerCardVideo from '../components/StickerCardVideo'
 import SendToFriendFallback from '../components/SendToFriendFallback'
@@ -10,6 +11,7 @@ const PAGE_SIZE = 24
 
 export default function Home() {
   const { user, authFetch, API_URL, openAuthDialog, resolveMediaUrl, usage, refreshUsage } = useAuth()
+  const { showToast } = useToast()
   const [stickers, setStickers] = useState([])
   const [loading, setLoading] = useState(true)
   const [loadingMore, setLoadingMore] = useState(false)
@@ -101,7 +103,10 @@ export default function Home() {
           stickerAuthor: user.nickname
         })
       })
-      if (res.ok) refreshUsage?.()
+      if (res.ok) {
+        refreshUsage?.()
+        showToast('success', 'Figurinha enviada!')
+      }
       else {
         const data = await res.json().catch(() => ({}))
         if (res.status === 429 && data.code === 'DAILY_LIMIT_REACHED') {
@@ -196,46 +201,46 @@ export default function Home() {
         </div>
       ) : (
         <>
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-3 lg:grid-cols-4">
-          {stickers.map((s) => (
-            <Link key={s.id} to={`/sticker/${s.id}`} className="block">
-              <div className="bg-white shadow-sm border border-gray-200 overflow-hidden">
-                <div className="aspect-square bg-black">
-                  <StickerCardVideo webmUrl={resolveMediaUrl(s.webm_url)} />
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-3 lg:grid-cols-4">
+            {stickers.map((s) => (
+              <Link key={s.id} to={`/sticker/${s.id}`} className="block">
+                <div className="bg-white shadow-sm border border-gray-200 overflow-hidden">
+                  <div className="aspect-square bg-black">
+                    <StickerCardVideo webmUrl={resolveMediaUrl(s.webm_url)} />
+                  </div>
+                  <div className="flex border-t border-gray-100">
+                    <button
+                      onClick={(e) => handleSendToMe(e, s)}
+                      disabled={sendingId === s.id || (user && !user?.phone)}
+                      className="flex-1 flex items-center justify-center gap-1.5 py-2 text-gray-600 hover:bg-gray-100 disabled:opacity-50 text-sm"
+                      title="Enviar para mim"
+                    >
+                      <IconSend className="w-5 h-5" />
+                      {sendingId === s.id ? '...' : ''}
+                    </button>
+                    <button
+                      onClick={(e) => handleLike(e, s)}
+                      className="flex-1 flex items-center justify-center gap-1.5 py-2 text-gray-600 hover:bg-gray-100 text-sm"
+                    >
+                      {s.liked ? <IconHeartFilled className="w-5 h-5 text-red-400" /> : <IconHeart className="w-5 h-5" />}
+                      <span>{s.like_count}</span>
+                    </button>
+                  </div>
                 </div>
-                    <div className="flex border-t border-gray-100">
-                      <button
-                        onClick={(e) => handleSendToMe(e, s)}
-                        disabled={sendingId === s.id || (user && !user?.phone)}
-                        className="flex-1 flex items-center justify-center gap-1.5 py-2 text-gray-600 hover:bg-gray-100 disabled:opacity-50 text-sm"
-                        title="Enviar para mim"
-                      >
-                        <IconSend className="w-5 h-5" />
-                        {sendingId === s.id ? '...' : ''}
-                      </button>
-                      <button
-                        onClick={(e) => handleLike(e, s)}
-                        className="flex-1 flex items-center justify-center gap-1.5 py-2 text-gray-600 hover:bg-gray-100 text-sm"
-                      >
-                        {s.liked ? <IconHeartFilled className="w-5 h-5 text-red-400" /> : <IconHeart className="w-5 h-5" />}
-                        <span>{s.like_count}</span>
-                      </button>
-                    </div>
-              </div>
-            </Link>
-          ))}
-        </div>
-        {hasMore && (
-          <div className="flex justify-center mt-6">
-            <button
-              onClick={loadMore}
-              disabled={loadingMore}
-              className="px-6 py-3 rounded-lg text-sm font-medium bg-gray-100 hover:bg-gray-200 text-gray-700 disabled:opacity-60 disabled:cursor-not-allowed"
-            >
-              {loadingMore ? 'Carregando...' : 'Carregar mais'}
-            </button>
+              </Link>
+            ))}
           </div>
-        )}
+          {hasMore && (
+            <div className="flex justify-center mt-6">
+              <button
+                onClick={loadMore}
+                disabled={loadingMore}
+                className="px-6 py-3 rounded-lg text-sm font-medium bg-gray-100 hover:bg-gray-200 text-gray-700 disabled:opacity-60 disabled:cursor-not-allowed"
+              >
+                {loadingMore ? 'Carregando...' : 'Carregar mais'}
+              </button>
+            </div>
+          )}
         </>
       )}
     </Layout>

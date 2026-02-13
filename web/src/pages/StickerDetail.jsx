@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
+import { useToast } from '../context/ToastContext'
 import Layout from '../components/Layout'
 import SendToFriendFallback from '../components/SendToFriendFallback'
 import { IconHeart, IconHeartFilled, IconSend } from '../components/Icons'
@@ -8,6 +9,7 @@ import { IconHeart, IconHeartFilled, IconSend } from '../components/Icons'
 export default function StickerDetail() {
   const { id } = useParams()
   const { user, authFetch, API_URL, openAuthDialog, resolveMediaUrl, refreshUsage } = useAuth()
+  const { showToast } = useToast()
   const [sticker, setSticker] = useState(null)
   const [comments, setComments] = useState([])
   const [commentText, setCommentText] = useState('')
@@ -87,6 +89,7 @@ export default function StickerDetail() {
       if (res.ok) {
         setSendSuccess(true)
         refreshUsage?.()
+        showToast('success', 'Figurinha enviada!')
       } else {
         const data = await res.json().catch(() => ({}))
         if (res.status === 429 && data.code === 'DAILY_LIMIT_REACHED') {
@@ -126,6 +129,7 @@ export default function StickerDetail() {
         const comment = await res.json()
         setComments((c) => [...c, comment])
         setCommentText('')
+        showToast('success', 'Comentário enviado')
       }
     } catch {
       // ignore

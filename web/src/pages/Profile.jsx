@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { useParams, Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
+import { useToast } from '../context/ToastContext'
 import Layout from '../components/Layout'
 import SendToFriendFallback from '../components/SendToFriendFallback'
 import { IconHeart, IconHeartFilled, IconSend, IconLock, IconGlobe, IconTrash, IconCheck, IconClose, IconSettings } from '../components/Icons'
@@ -50,6 +51,7 @@ function PackPreviewVideo({ webmUrl, index }) {
 export default function Profile() {
   const { id } = useParams()
   const { user: authUser, authFetch, API_URL, resolveMediaUrl, refreshUsage, logout } = useAuth()
+  const { showToast } = useToast()
   const [profile, setProfile] = useState(null)
   const [stickers, setStickers] = useState([])
   const [packs, setPacks] = useState([])
@@ -57,17 +59,10 @@ export default function Profile() {
   const [tab, setTab] = useState('stickers')
   const [following, setFollowing] = useState(false)
   const [togglingFollow, setTogglingFollow] = useState(false)
-  const [toast, setToast] = useState(null)
   const [settingsSticker, setSettingsSticker] = useState(null)
   const [creatingPack, setCreatingPack] = useState(false)
   const [newPackName, setNewPackName] = useState('')
   const [creatingPackLoading, setCreatingPackLoading] = useState(false)
-
-  useEffect(() => {
-    if (!toast) return
-    const t = setTimeout(() => setToast(null), 4000)
-    return () => clearTimeout(t)
-  }, [toast])
 
   const profileId = id || authUser?.id
   const isOwnProfile = !id || id === authUser?.id
@@ -139,8 +134,10 @@ export default function Profile() {
           stickerAuthor: authUser.nickname
         })
       })
-      if (res.ok) refreshUsage?.()
-      else {
+      if (res.ok) {
+        refreshUsage?.()
+        showToast('success', 'Figurinha enviada!')
+      } else {
         const data = await res.json().catch(() => ({}))
         if (res.status === 429 && data.code === 'DAILY_LIMIT_REACHED') {
           setLimitExceededSticker({
@@ -208,10 +205,10 @@ export default function Profile() {
         setStickers((list) => list.map((x) => (x.id === s.id ? { ...x, pack_id: packData.id } : x)))
         setCreatingPack(false)
         setNewPackName('')
-        setToast({ type: 'success', message: `Pack "${packData.name}" criado e figurinha adicionada` })
+        showToast('success', `Pack "${packData.name}" criado e figurinha adicionada`)
       }
     } catch (err) {
-      setToast({ type: 'error', message: err.message || 'Erro ao criar pack' })
+      showToast('error', err.message || 'Erro ao criar pack')
     } finally {
       setCreatingPackLoading(false)
     }
@@ -230,7 +227,7 @@ export default function Profile() {
       })
           if (res.ok) {
             setStickers((list) => list.map((x) => (x.id === s.id ? { ...x, is_public: next } : x)))
-            setToast({ type: 'success', message: next ? 'Agora é público' : 'Agora é privado' })
+            showToast('success', next ? 'Agora é público' : 'Agora é privado')
           }
     } catch {
       // ignore
@@ -248,7 +245,7 @@ export default function Profile() {
       const res = await authFetch(`${API_URL}/stickers/${s.id}`, { method: 'DELETE' })
       if (res.ok) {
         setStickers((list) => list.filter((x) => x.id !== s.id))
-        setToast({ type: 'success', message: 'Figurinha excluída' })
+        showToast('success', 'Figurinha excluída')
         setSettingsSticker(null)
       }
     } catch {
@@ -265,6 +262,7 @@ export default function Profile() {
       const method = following ? 'DELETE' : 'POST'
       await authFetch(`${API_URL}/users/${profileId}/follow`, { method })
       setFollowing(!following)
+      showToast('success', following ? 'Deixou de seguir' : 'Agora você está seguindo')
     } catch {
       // ignore
     } finally {
@@ -277,19 +275,6 @@ export default function Profile() {
 
   return (
     <Layout>
-      {toast && (
-        <div className="fixed top-4 right-4 z-50">
-          <div className={`rounded-lg shadow-lg p-4 min-w-[250px] border ${toast.type === 'success' ? 'bg-emerald-50 border-emerald-200' : 'bg-red-50 border-red-200'}`}>
-            <div className="flex items-center gap-3">
-              <div className={`w-10 h-10 rounded-full flex items-center justify-center text-white ${toast.type === 'success' ? 'bg-emerald-500' : 'bg-red-500'}`}>
-                {toast.type === 'success' ? <IconCheck className="w-6 h-6" /> : <IconClose className="w-6 h-6" />}
-              </div>
-              <p className={`flex-1 font-medium text-sm ${toast.type === 'success' ? 'text-emerald-800' : 'text-red-800'}`}>{toast.message}</p>
-              <button onClick={() => setToast(null)} className="text-gray-400 hover:text-gray-600 p-1"><IconClose className="w-5 h-5" /></button>
-            </div>
-          </div>
-        </div>
-      )}
       {limitExceededSticker && (
         <div className="mb-4">
           <SendToFriendFallback
