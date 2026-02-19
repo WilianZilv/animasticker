@@ -44,6 +44,7 @@ export default function CreateSticker() {
   const [newPackName, setNewPackName] = useState('')
   const [creatingPack, setCreatingPack] = useState(false)
   const [limitExceededSticker, setLimitExceededSticker] = useState(null)
+  const [audioOnPreview, setAudioOnPreview] = useState(true) // true = áudio no preview, false = áudio no convertido
 
   const videoRef = useRef(null)
   const timelineRef = useRef(null)
@@ -78,6 +79,7 @@ export default function CreateSticker() {
     setAudioUrl(null)
     setSendAudio(false)
     setConversionError(null)
+    setAudioOnPreview(true)
     setOverlayText('')
     setOriginalGifUrl(null)
     setSourceType('file')
@@ -200,6 +202,7 @@ export default function CreateSticker() {
       setVideoFile(null)
       setOriginalGifUrl(type === 'gif' ? originalUrl : null)
       setSourceType(type)
+      setAudioOnPreview(true)
       setCropOffsetY(0.5)
       setCropZoom(1)
       const dur = data.duration ?? 0
@@ -368,6 +371,7 @@ export default function CreateSticker() {
       if (!response.ok) throw new Error(data.error || cfg.errorMsg)
       setWebmUrl(data.webmUrl)
       setAudioUrl(data.audioUrl ?? null)
+      setAudioOnPreview(false)
     } catch (error) {
       setConversionError(error.message)
     } finally {
@@ -456,6 +460,7 @@ export default function CreateSticker() {
 
   const handleTimelineClick = (e) => {
     if (!timelineRef.current || !videoDuration) return
+    setAudioOnPreview(true)
     const rect = timelineRef.current.getBoundingClientRect()
     const clientX = getClientX(e)
     if (clientX == null) return
@@ -470,12 +475,13 @@ export default function CreateSticker() {
     }
   }
 
-  const handleStartDrag = (e) => { e.preventDefault(); e.stopPropagation(); setIsDraggingStart(true) }
-  const handleEndDrag = (e) => { e.preventDefault(); e.stopPropagation(); setIsDraggingEnd(true) }
+  const handleStartDrag = (e) => { e.preventDefault(); e.stopPropagation(); setAudioOnPreview(true); setIsDraggingStart(true) }
+  const handleEndDrag = (e) => { e.preventDefault(); e.stopPropagation(); setAudioOnPreview(true); setIsDraggingEnd(true) }
   const handleRangeDrag = (e) => {
     e.preventDefault()
     e.stopPropagation()
     if (!timelineRef.current || !videoDuration) return
+    setAudioOnPreview(true)
     const rect = timelineRef.current.getBoundingClientRect()
     const clientX = getClientX(e)
     if (clientX == null) return
@@ -586,7 +592,7 @@ export default function CreateSticker() {
               <h3 className="text-sm font-semibold text-gray-800">Original</h3>
             </div>
             <div ref={cropContainerRef} className="h-[190px] flex items-center justify-center bg-black rounded-lg overflow-hidden border border-gray-200 relative max-w-md mx-auto">
-              <video ref={videoRef} src={resolveMediaUrl(videoUrl)} className="w-full h-full object-contain rounded-xl" playsInline autoPlay loop preload="auto" />
+              <video ref={videoRef} src={resolveMediaUrl(videoUrl)} className="w-full h-full object-contain rounded-xl" playsInline autoPlay loop preload="auto" muted={!audioOnPreview} />
               <div
                 className="absolute z-20 touch-none select-none"
                 style={{ ...getCropSquareStyle(), touchAction: 'none' }}
@@ -635,7 +641,7 @@ export default function CreateSticker() {
             </div>
             <div className={`h-[190px] flex items-center justify-center rounded-lg overflow-hidden border max-w-md mx-auto ${webmUrl ? 'bg-black border-gray-200' : 'bg-gray-50 border-gray-200'}`}>
               {webmUrl ? (
-                <video src={resolveMediaUrl(webmUrl)} className="w-full h-full object-contain" playsInline autoPlay loop />
+                <video src={resolveMediaUrl(webmUrl)} className="w-full h-full object-contain" playsInline autoPlay loop muted={audioOnPreview} />
               ) : (
                 <div className="text-center p-8">
                   <div className="w-12 h-12 bg-gray-200 rounded-full flex items-center justify-center mx-auto mb-3"><IconSettings className="w-6 h-6 text-gray-400" /></div>
