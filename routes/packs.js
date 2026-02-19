@@ -17,7 +17,7 @@ router.get('/:id', optionalAuthMiddleware, async (req, res) => {
       .join('pack_stickers', 'stickers.id', 'pack_stickers.sticker_id')
       .where({ pack_id: id })
       .orderBy('pack_stickers.order_index', 'desc')
-      .select('stickers.id', 'stickers.webm_url', 'stickers.audio_url', 'stickers.created_at');
+      .select('stickers.id', 'stickers.webm_url', 'stickers.audio_url', 'stickers.created_at', 'stickers.send_count');
     const isOwnPack = req.user && req.user.id === pack.user_id;
     if (!isOwnPack) {
       stickersQuery = stickersQuery.where('stickers.is_public', true);
@@ -32,7 +32,7 @@ router.get('/:id', optionalAuthMiddleware, async (req, res) => {
         const l = await db('likes').where({ sticker_id: s.id, user_id: currentUserId }).first();
         liked = !!l;
       }
-      return { ...s, like_count: Number(c?.count ?? 0), liked };
+      return { ...s, like_count: Number(c?.count ?? 0), send_count: Number(s.send_count ?? 0), liked };
     }));
     res.json({ ...pack, stickers: withLikes });
   } catch (err) {

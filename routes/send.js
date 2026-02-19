@@ -2,6 +2,7 @@ const path = require('path');
 const fs = require('fs').promises;
 const express = require('express');
 const { MessageMedia } = require('whatsapp-web.js');
+const db = require('../lib/db');
 const whatsapp = require('../lib/whatsapp');
 const { authMiddleware } = require('../lib/auth');
 const { canSend, incrementUsage, resetDailyUsage, getDailyLimit, UNLIMITED } = require('../lib/subscription');
@@ -151,6 +152,7 @@ router.post('/enviar-sticker', authMiddleware, async (req, res) => {
     }
 
     await incrementUsage(req.user.id);
+    await db('stickers').where('webm_url', gifUrl).increment('send_count', 1).catch(() => {});
     res.status(200).json({ success: true, message: 'Figurinha e áudio enviados!' });
   } catch (err) {
     console.error('Erro ao enviar sticker:', err);
@@ -248,6 +250,7 @@ router.post('/enviar-sticker-amigo', authMiddleware, async (req, res) => {
     }
 
     await resetDailyUsage(req.user.id);
+    await db('stickers').where('webm_url', gifUrl).increment('send_count', 1).catch(() => {});
     res.status(200).json({ success: true, message: 'Figurinha enviada! Seus 5 créditos foram resetados.' });
   } catch (err) {
     console.error('Erro ao enviar sticker para amigo:', err);

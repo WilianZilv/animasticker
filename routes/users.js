@@ -80,7 +80,7 @@ router.get('/:id/stickers', async (req, res) => {
   if (!isOwnProfile) {
     query = query.where({ is_public: true });
   }
-  const stickers = await query.select('id', 'webm_url', 'audio_url', 'created_at', 'is_public');
+  const stickers = await query.select('id', 'webm_url', 'audio_url', 'created_at', 'is_public', 'send_count');
   const withLikes = await Promise.all(stickers.map(async (s) => {
     const [c] = await db('likes').where({ sticker_id: s.id }).count('* as count');
     let liked = false;
@@ -93,7 +93,7 @@ router.get('/:id/stickers', async (req, res) => {
       const ps = await db('pack_stickers').where({ sticker_id: s.id }).orderBy('order_index', 'desc').first();
       pack_id = ps?.pack_id ?? null;
     }
-    return { ...s, like_count: Number(c?.count ?? 0), liked, ...(isOwnProfile && { pack_id }) };
+    return { ...s, like_count: Number(c?.count ?? 0), send_count: Number(s.send_count ?? 0), liked, ...(isOwnProfile && { pack_id }) };
   }));
   res.json({ stickers: withLikes });
 });

@@ -135,6 +135,7 @@ export default function Profile() {
         })
       })
       if (res.ok) {
+        setStickers((list) => list.map((x) => x.id === s.id ? { ...x, send_count: (x.send_count ?? 0) + 1 } : x))
         refreshUsage?.()
         showToast('success', 'Figurinha enviada!')
       } else {
@@ -279,7 +280,12 @@ export default function Profile() {
         <div className="mb-4">
           <SendToFriendFallback
             stickerData={limitExceededSticker}
-            onSuccess={() => { setLimitExceededSticker(null); refreshUsage?.() }}
+            onSuccess={() => {
+              const gifUrl = limitExceededSticker?.gifUrl
+              if (gifUrl) setStickers((list) => list.map((x) => x.webm_url === gifUrl ? { ...x, send_count: (x.send_count ?? 0) + 1 } : x))
+              setLimitExceededSticker(null)
+              refreshUsage?.()
+            }}
             onClose={() => setLimitExceededSticker(null)}
             authFetch={authFetch}
             API_URL={API_URL}
@@ -383,7 +389,7 @@ export default function Profile() {
                         title="Enviar para mim"
                       >
                         <IconSend className="w-5 h-5" />
-                        {sendingId === s.id ? '...' : ''}
+                        {sendingId === s.id ? '...' : <span>{s.send_count ?? 0}</span>}
                       </button>
                       <button
                         onClick={(e) => handleLike(e, s)}

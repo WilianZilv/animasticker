@@ -88,6 +88,7 @@ export default function StickerDetail() {
       })
       if (res.ok) {
         setSendSuccess(true)
+        setSticker((prev) => ({ ...prev, send_count: (prev.send_count ?? 0) + 1 }))
         refreshUsage?.()
         showToast('success', 'Figurinha enviada!')
       } else {
@@ -170,6 +171,11 @@ export default function StickerDetail() {
                   {sticker.liked ? <IconHeartFilled className="w-6 h-6 text-red-500" /> : <IconHeart className="w-6 h-6 text-gray-500" />}
                   <span>{sticker.like_count}</span>
                 </button>
+                <div className="flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium text-gray-500" title="Vezes enviada">
+                  <IconSend className="w-5 h-5 text-gray-400" />
+                  <span>{sticker.send_count ?? 0}</span>
+                  <span className="text-gray-400">envios</span>
+                </div>
               </div>
               <button
                 onClick={handleSendToMe}
@@ -184,7 +190,11 @@ export default function StickerDetail() {
               <div className="mt-3">
                 <SendToFriendFallback
                   stickerData={limitExceededSticker}
-                  onSuccess={() => { setLimitExceededSticker(null); refreshUsage?.() }}
+                  onSuccess={() => {
+                setSticker((s) => ({ ...s, send_count: (s.send_count ?? 0) + 1 }))
+                setLimitExceededSticker(null)
+                refreshUsage?.()
+              }}
                   onClose={() => setLimitExceededSticker(null)}
                   authFetch={authFetch}
                   API_URL={API_URL}

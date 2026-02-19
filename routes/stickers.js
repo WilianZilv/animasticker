@@ -24,7 +24,7 @@ router.get('/:id/comments', optionalAuthMiddleware, async (req, res) => {
 router.get('/:id', optionalAuthMiddleware, async (req, res) => {
   try {
     const { id } = req.params;
-    const sticker = await db('stickers').join('users', 'stickers.user_id', 'users.id').where('stickers.id', id).select('stickers.id', 'stickers.webm_url', 'stickers.audio_url', 'stickers.created_at', 'stickers.is_public', 'users.id as creator_id', 'users.nickname as creator_nickname').first();
+    const sticker = await db('stickers').join('users', 'stickers.user_id', 'users.id').where('stickers.id', id).select('stickers.id', 'stickers.webm_url', 'stickers.audio_url', 'stickers.created_at', 'stickers.is_public', 'stickers.send_count', 'users.id as creator_id', 'users.nickname as creator_nickname').first();
     if (!sticker) return res.status(404).json({ error: 'Sticker não encontrado' });
     if (!sticker.is_public && (!req.user || req.user.id !== sticker.creator_id)) {
       return res.status(404).json({ error: 'Sticker não encontrado' });
@@ -37,7 +37,7 @@ router.get('/:id', optionalAuthMiddleware, async (req, res) => {
     }
     const ps = await db('pack_stickers').join('packs', 'packs.id', 'pack_stickers.pack_id').where({ sticker_id: id }).orderBy('pack_stickers.order_index', 'desc').select('packs.id as pack_id', 'packs.name as pack_name').first();
     const pack = ps ? { id: ps.pack_id, name: ps.pack_name } : null;
-    res.json({ ...sticker, like_count: Number(likeCount?.count ?? 0), liked, pack });
+    res.json({ ...sticker, like_count: Number(likeCount?.count ?? 0), send_count: Number(sticker.send_count ?? 0), liked, pack });
   } catch (err) {
     console.error('Erro ao buscar sticker:', err);
     res.status(500).json({ error: 'Erro ao buscar sticker' });

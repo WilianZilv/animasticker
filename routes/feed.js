@@ -22,9 +22,9 @@ router.get('/', async (req, res) => {
     const tempoExpr = isPg()
       ? 'EXTRACT(EPOCH FROM (NOW() - s.created_at))'
       : "(julianday('now') - julianday(s.created_at)) * 86400";
-    const scoreExpr = `((1 + (SELECT COUNT(*) FROM likes WHERE sticker_id = s.id)) * (1 + (SELECT COUNT(*) FROM comments WHERE sticker_id = s.id) * 0.25)) / (1 + ${tempoExpr})`;
+    const scoreExpr = `((1 + (SELECT COUNT(*) FROM likes WHERE sticker_id = s.id)) * (1 + (SELECT COUNT(*) FROM comments WHERE sticker_id = s.id) * 0.25) * (1 + COALESCE(s.send_count, 0) * 0.5)) / (1 + ${tempoExpr})`;
     const sql = `
-      SELECT s.id, s.webm_url, s.audio_url, s.created_at, u.nickname as creator_nickname, u.id as creator_id,
+      SELECT s.id, s.webm_url, s.audio_url, s.created_at, s.send_count, u.nickname as creator_nickname, u.id as creator_id,
         (SELECT COUNT(*) FROM likes WHERE sticker_id = s.id) as like_count,
         (SELECT COUNT(*) FROM comments WHERE sticker_id = s.id) as comment_count
       FROM stickers s
@@ -41,7 +41,7 @@ router.get('/', async (req, res) => {
       .join('users', 'stickers.user_id', 'users.id')
       .where('stickers.is_public', true)
       .select(
-        'stickers.id', 'stickers.webm_url', 'stickers.audio_url', 'stickers.created_at',
+        'stickers.id', 'stickers.webm_url', 'stickers.audio_url', 'stickers.created_at', 'stickers.send_count',
         'users.nickname as creator_nickname', 'users.id as creator_id',
         db.raw('(SELECT COUNT(*) FROM likes WHERE sticker_id = stickers.id) as like_count'),
         db.raw('(SELECT COUNT(*) FROM comments WHERE sticker_id = stickers.id) as comment_count')
