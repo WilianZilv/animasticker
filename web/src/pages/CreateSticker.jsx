@@ -377,6 +377,8 @@ export default function CreateSticker() {
       setWebmUrl(data.webmUrl)
       setAudioUrl(data.audioUrl ?? null)
       setAudioOnPreview(false)
+      const isMobile = window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 768
+      if (isMobile) setUserWantsAudio(false)
     } catch (error) {
       setConversionError(error.message)
     } finally {
