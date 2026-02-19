@@ -4,7 +4,7 @@ import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
 import Layout from '../components/Layout'
 import SendToFriendFallback from '../components/SendToFriendFallback'
-import { IconHeart, IconHeartFilled, IconSend } from '../components/Icons'
+import { IconHeart, IconHeartFilled, IconSend, IconAudio } from '../components/Icons'
 
 export default function StickerDetail() {
   const { id } = useParams()
@@ -20,6 +20,11 @@ export default function StickerDetail() {
   const [sendSuccess, setSendSuccess] = useState(false)
   const [sendError, setSendError] = useState(null)
   const [limitExceededSticker, setLimitExceededSticker] = useState(null)
+  const [userWantsAudio, setUserWantsAudio] = useState(() => {
+    if (typeof window === 'undefined') return true
+    const mobile = window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 768
+    return !mobile
+  })
   useEffect(() => {
     if (!id) return
     async function load() {
@@ -146,8 +151,20 @@ export default function StickerDetail() {
     <Layout>
       <div className="max-w-2xl mx-auto">
         <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
+          <div className="flex items-center justify-between gap-2 px-4 pt-4 pb-2">
+            <span className="text-sm font-medium text-gray-500">Preview</span>
+            <button
+              type="button"
+              onClick={() => setUserWantsAudio((v) => !v)}
+              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors ${userWantsAudio ? 'bg-blue-100 text-blue-700' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}
+              title={userWantsAudio ? 'Desativar áudio' : 'Ativar áudio'}
+            >
+              <IconAudio className="w-4 h-4" />
+              {userWantsAudio ? 'Áudio on' : 'Áudio off'}
+            </button>
+          </div>
           <div className="bg-black flex items-center justify-center" style={{ maxHeight: 512 }}>
-            <video src={resolveMediaUrl(sticker.webm_url)} className="w-full max-h-[512px] object-contain" loop playsInline autoPlay />
+            <video src={resolveMediaUrl(sticker.webm_url)} className="w-full max-h-[512px] object-contain" loop playsInline autoPlay muted={!userWantsAudio} />
           </div>
           <div className="p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">

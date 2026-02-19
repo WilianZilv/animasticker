@@ -45,6 +45,11 @@ export default function CreateSticker() {
   const [creatingPack, setCreatingPack] = useState(false)
   const [limitExceededSticker, setLimitExceededSticker] = useState(null)
   const [audioOnPreview, setAudioOnPreview] = useState(true) // true = áudio no preview, false = áudio no convertido
+  const [userWantsAudio, setUserWantsAudio] = useState(() => {
+    if (typeof window === 'undefined') return true
+    const mobile = window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 768
+    return !mobile
+  })
 
   const videoRef = useRef(null)
   const timelineRef = useRef(null)
@@ -587,12 +592,23 @@ export default function CreateSticker() {
         <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4 mb-4 space-y-6">
           {/* 1. Original */}
           <div className="space-y-3">
-            <div className="flex items-center gap-2">
-              <span className="w-7 h-7 bg-slate-200 rounded text-slate-600 text-xs font-semibold flex items-center justify-center">1</span>
-              <h3 className="text-sm font-semibold text-gray-800">Original</h3>
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="w-7 h-7 bg-slate-200 rounded text-slate-600 text-xs font-semibold flex items-center justify-center">1</span>
+                <h3 className="text-sm font-semibold text-gray-800">Original</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setUserWantsAudio((v) => !v)}
+                className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors ${userWantsAudio ? 'bg-blue-100 text-blue-700' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}
+                title={userWantsAudio ? 'Desativar áudio' : 'Ativar áudio'}
+              >
+                <IconAudio className="w-4 h-4" />
+                {userWantsAudio ? 'Áudio on' : 'Áudio off'}
+              </button>
             </div>
             <div ref={cropContainerRef} className="h-[190px] flex items-center justify-center bg-black rounded-lg overflow-hidden border border-gray-200 relative max-w-md mx-auto">
-              <video ref={videoRef} src={resolveMediaUrl(videoUrl)} className="w-full h-full object-contain rounded-xl" playsInline autoPlay loop preload="auto" muted={!audioOnPreview} />
+              <video ref={videoRef} src={resolveMediaUrl(videoUrl)} className="w-full h-full object-contain rounded-xl" playsInline autoPlay loop preload="auto" muted={!userWantsAudio || !audioOnPreview} />
               <div
                 className="absolute z-20 touch-none select-none"
                 style={{ ...getCropSquareStyle(), touchAction: 'none' }}
@@ -635,13 +651,26 @@ export default function CreateSticker() {
 
           {/* 2. Convertido */}
           <div className="space-y-3">
-            <div className="flex items-center gap-2">
-              <span className={`w-7 h-7 rounded text-xs font-semibold flex items-center justify-center ${webmUrl ? 'bg-emerald-500 text-white' : 'bg-slate-200 text-slate-600'}`}>{webmUrl ? <IconCheck className="w-4 h-4" /> : '2'}</span>
-              <h3 className="text-sm font-semibold text-gray-800">Convertido {webmUrl && <span className="text-emerald-600 font-normal">— Pronto</span>}</h3>
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className={`w-7 h-7 rounded text-xs font-semibold flex items-center justify-center ${webmUrl ? 'bg-emerald-500 text-white' : 'bg-slate-200 text-slate-600'}`}>{webmUrl ? <IconCheck className="w-4 h-4" /> : '2'}</span>
+                <h3 className="text-sm font-semibold text-gray-800">Convertido {webmUrl && <span className="text-emerald-600 font-normal">— Pronto</span>}</h3>
+              </div>
+              {webmUrl && (
+                <button
+                  type="button"
+                  onClick={() => setUserWantsAudio((v) => !v)}
+                  className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors ${userWantsAudio ? 'bg-blue-100 text-blue-700' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}
+                  title={userWantsAudio ? 'Desativar áudio' : 'Ativar áudio'}
+                >
+                  <IconAudio className="w-4 h-4" />
+                  {userWantsAudio ? 'Áudio on' : 'Áudio off'}
+                </button>
+              )}
             </div>
             <div className={`h-[190px] flex items-center justify-center rounded-lg overflow-hidden border max-w-md mx-auto ${webmUrl ? 'bg-black border-gray-200' : 'bg-gray-50 border-gray-200'}`}>
               {webmUrl ? (
-                <video src={resolveMediaUrl(webmUrl)} className="w-full h-full object-contain" playsInline autoPlay loop muted={audioOnPreview} />
+                <video src={resolveMediaUrl(webmUrl)} className="w-full h-full object-contain" playsInline autoPlay loop muted={!userWantsAudio || audioOnPreview} />
               ) : (
                 <div className="text-center p-8">
                   <div className="w-12 h-12 bg-gray-200 rounded-full flex items-center justify-center mx-auto mb-3"><IconSettings className="w-6 h-6 text-gray-400" /></div>
