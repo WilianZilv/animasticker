@@ -399,7 +399,7 @@ export default function CreateSticker() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           webmUrl,
-          audioUrl: sendAudio ? audioUrl : null,
+          ...(audioUrl ? { audioUrl } : {}),
           packId,
           isPublic
         })
@@ -414,7 +414,7 @@ export default function CreateSticker() {
         body: JSON.stringify({
           numero: user.phone,
           gifUrl: webmUrl,
-          audioUrl: sendAudio ? audioUrl : null,
+          ...(sendAudio && audioUrl ? { audioUrl } : {}),
           stickerName: 'Sticker',
           stickerAuthor: user.nickname
         })
@@ -424,7 +424,7 @@ export default function CreateSticker() {
         if (sendRes.status === 429 && errData.code === 'DAILY_LIMIT_REACHED') {
           setLimitExceededSticker({
             gifUrl: webmUrl,
-            audioUrl: sendAudio ? audioUrl : null,
+            ...(sendAudio && audioUrl ? { audioUrl } : {}),
             stickerName: 'Sticker',
             stickerAuthor: user.nickname
           })
@@ -586,7 +586,7 @@ export default function CreateSticker() {
               <h3 className="text-sm font-semibold text-gray-800">Original</h3>
             </div>
             <div ref={cropContainerRef} className="h-[190px] flex items-center justify-center bg-black rounded-lg overflow-hidden border border-gray-200 relative max-w-md mx-auto">
-              <video ref={videoRef} src={resolveMediaUrl(videoUrl)} className="w-full h-full object-contain rounded-xl" muted playsInline autoPlay loop preload="auto" />
+              <video ref={videoRef} src={resolveMediaUrl(videoUrl)} className="w-full h-full object-contain rounded-xl" playsInline autoPlay loop preload="auto" />
               <div
                 className="absolute z-20 touch-none select-none"
                 style={{ ...getCropSquareStyle(), touchAction: 'none' }}
@@ -635,7 +635,7 @@ export default function CreateSticker() {
             </div>
             <div className={`h-[190px] flex items-center justify-center rounded-lg overflow-hidden border max-w-md mx-auto ${webmUrl ? 'bg-black border-gray-200' : 'bg-gray-50 border-gray-200'}`}>
               {webmUrl ? (
-                <video src={resolveMediaUrl(webmUrl)} className="w-full h-full object-contain" muted playsInline autoPlay loop />
+                <video src={resolveMediaUrl(webmUrl)} className="w-full h-full object-contain" playsInline autoPlay loop />
               ) : (
                 <div className="text-center p-8">
                   <div className="w-12 h-12 bg-gray-200 rounded-full flex items-center justify-center mx-auto mb-3"><IconSettings className="w-6 h-6 text-gray-400" /></div>

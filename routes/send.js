@@ -1,11 +1,68 @@
+const path = require('path');
+const fs = require('fs').promises;
 const express = require('express');
 const { MessageMedia } = require('whatsapp-web.js');
 const whatsapp = require('../lib/whatsapp');
 const { authMiddleware } = require('../lib/auth');
 const { canSend, incrementUsage, resetDailyUsage, getDailyLimit, UNLIMITED } = require('../lib/subscription');
+const { stripAudioFromWebm, extractAudioFromWebmToMp3 } = require('../lib/ffmpeg');
 
 const router = express.Router();
 const baseUrl = process.env.API_BASE_URL || 'http://localhost:3000';
+const tempDir = path.join(__dirname, '..', 'temp');
+
+/**
+ * Prepara sticker e áudio para envio.
+ * Sempre remove áudio do WebM para o sticker (whatsapp-web.js falha com WebM+áudio via pipe).
+ * Quando tem áudio: extrai do WebM para mp3 e envia em mensagem separada.
+ * @returns {{ stickerMedia: MessageMedia, audioMedia: MessageMedia|null }}
+ */
+async function prepareStickerAndAudio(gifUrl, resolvedGifUrl, resolvedAudioUrl) {
+  let webmPath = null;
+  let videoOnlyPath = null;
+  let mp3Path = null;
+  const fetchedWebm = [];
+
+  try {
+    if (gifUrl.startsWith('/')) {
+      webmPath = path.join(tempDir, gifUrl.replace(/^\//, '').split('?')[0]);
+      try {
+        await fs.access(webmPath);
+      } catch {
+        const res = await fetch(resolvedGifUrl);
+        if (!res.ok) throw new Error('Falha ao baixar WebM');
+        await fs.mkdir(tempDir, { recursive: true });
+        webmPath = path.join(tempDir, `webm-fetch-${Date.now()}.webm`);
+        await fs.writeFile(webmPath, Buffer.from(await res.arrayBuffer()));
+        fetchedWebm.push(webmPath);
+      }
+    } else {
+      const res = await fetch(resolvedGifUrl);
+      if (!res.ok) throw new Error('Falha ao baixar WebM');
+      await fs.mkdir(tempDir, { recursive: true });
+      webmPath = path.join(tempDir, `webm-fetch-${Date.now()}.webm`);
+      await fs.writeFile(webmPath, Buffer.from(await res.arrayBuffer()));
+      fetchedWebm.push(webmPath);
+    }
+
+    videoOnlyPath = path.join(tempDir, `webm-vonly-${Date.now()}.webm`);
+    await stripAudioFromWebm(webmPath, videoOnlyPath);
+    const stickerMedia = MessageMedia.fromFilePath(videoOnlyPath);
+
+    let audioMedia = null;
+    if (resolvedAudioUrl) {
+      mp3Path = path.join(tempDir, `audio-send-${Date.now()}.mp3`);
+      const hasAudio = await extractAudioFromWebmToMp3(webmPath, mp3Path);
+      audioMedia = hasAudio ? MessageMedia.fromFilePath(mp3Path) : null;
+    }
+
+    return { stickerMedia, audioMedia };
+  } finally {
+    if (videoOnlyPath) await fs.unlink(videoOnlyPath).catch(() => {});
+    if (mp3Path) await fs.unlink(mp3Path).catch(() => {});
+    for (const p of fetchedWebm) await fs.unlink(p).catch(() => {});
+  }
+}
 
 router.post('/enviar-sticker', authMiddleware, async (req, res) => {
   const client = whatsapp.client;
@@ -49,13 +106,16 @@ router.post('/enviar-sticker', authMiddleware, async (req, res) => {
 
     const chatId = numberId ? numberId._serialized : `${numeroFormatado}@s.whatsapp.net`;
 
-    let media;
+    let stickerMedia;
+    let audioMedia;
     try {
-      media = await MessageMedia.fromUrl(resolvedGifUrl);
-      if (!media || !media.data) {
+      const prepared = await prepareStickerAndAudio(gifUrl, resolvedGifUrl, resolvedAudioUrl);
+      stickerMedia = prepared.stickerMedia;
+      audioMedia = prepared.audioMedia;
+      if (!stickerMedia || !stickerMedia.data) {
         throw new Error('Falha ao baixar arquivo de mídia');
       }
-      const fileSizeInMB = Buffer.from(media.data, 'base64').length / (1024 * 1024);
+      const fileSizeInMB = Buffer.from(stickerMedia.data, 'base64').length / (1024 * 1024);
       if (fileSizeInMB > 16) {
         return res.status(400).json({ error: `Arquivo muito grande (${fileSizeInMB.toFixed(2)}MB). O limite é 16MB.` });
       }
@@ -65,7 +125,7 @@ router.post('/enviar-sticker', authMiddleware, async (req, res) => {
     }
 
     try {
-      await client.sendMessage(chatId, media, {
+      await client.sendMessage(chatId, stickerMedia, {
         sendMediaAsSticker: true,
         stickerName,
         stickerAuthor,
@@ -82,9 +142,8 @@ router.post('/enviar-sticker', authMiddleware, async (req, res) => {
       return res.status(500).json({ error: 'Erro ao enviar: ' + errorMessage });
     }
 
-    if (resolvedAudioUrl) {
+    if (audioMedia) {
       try {
-        const audioMedia = await MessageMedia.fromUrl(resolvedAudioUrl);
         await client.sendMessage(chatId, audioMedia, { sendAudioAsVoice: true });
       } catch (audioErr) {
         console.error('Erro ao enviar áudio:', audioErr);
@@ -143,13 +202,16 @@ router.post('/enviar-sticker-amigo', authMiddleware, async (req, res) => {
 
     const chatId = numberId ? numberId._serialized : `${numeroFormatado}@s.whatsapp.net`;
 
-    let media;
+    let stickerMedia;
+    let audioMedia;
     try {
-      media = await MessageMedia.fromUrl(resolvedGifUrl);
-      if (!media || !media.data) {
+      const prepared = await prepareStickerAndAudio(gifUrl, resolvedGifUrl, resolvedAudioUrl);
+      stickerMedia = prepared.stickerMedia;
+      audioMedia = prepared.audioMedia;
+      if (!stickerMedia || !stickerMedia.data) {
         throw new Error('Falha ao baixar arquivo de mídia');
       }
-      const fileSizeInMB = Buffer.from(media.data, 'base64').length / (1024 * 1024);
+      const fileSizeInMB = Buffer.from(stickerMedia.data, 'base64').length / (1024 * 1024);
       if (fileSizeInMB > 16) {
         return res.status(400).json({ error: `Arquivo muito grande (${fileSizeInMB.toFixed(2)}MB). O limite é 16MB.` });
       }
@@ -162,7 +224,7 @@ router.post('/enviar-sticker-amigo', authMiddleware, async (req, res) => {
     const promoMsg = `Oi! ${senderName} te enviou esta figurinha pelo AnimaSticker. 🎬 Crie as suas em animasticker.com ✨`;
 
     try {
-      await client.sendMessage(chatId, media, {
+      await client.sendMessage(chatId, stickerMedia, {
         sendMediaAsSticker: true,
         stickerName,
         stickerAuthor,
@@ -177,9 +239,8 @@ router.post('/enviar-sticker-amigo', authMiddleware, async (req, res) => {
       return res.status(500).json({ error: 'Erro ao enviar: ' + errorMessage });
     }
 
-    if (resolvedAudioUrl) {
+    if (audioMedia) {
       try {
-        const audioMedia = await MessageMedia.fromUrl(resolvedAudioUrl);
         await client.sendMessage(chatId, audioMedia, { sendAudioAsVoice: true });
       } catch (audioErr) {
         console.error('Erro ao enviar áudio para amigo:', audioErr);

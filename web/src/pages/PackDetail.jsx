@@ -67,7 +67,7 @@ export default function PackDetail() {
         body: JSON.stringify({
           numero: user.phone,
           gifUrl: s.webm_url,
-          audioUrl: s.audio_url || null,
+          ...(s.audio_url ? { audioUrl: s.audio_url } : {}),
           stickerName: 'Sticker',
           stickerAuthor: user.nickname
         })

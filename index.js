@@ -367,20 +367,32 @@ app.post('/download-instagram', async (req, res) => {
         const tempDir = path.join(__dirname, 'temp');
         await fs.mkdir(tempDir, { recursive: true });
 
-        // Obtém a URL direta do vídeo do Instagram via Puppeteer (network intercept)
-        const videoUrl = await getInstagramVideoUrl(instagramUrl);
+        // Obtém as URLs do vídeo (m367) e áudio (m78) do Instagram via Puppeteer
+        const { videoUrl, audioUrl } = await getInstagramVideoUrl(instagramUrl);
 
-        const rawPath = path.join(tempDir, `instagram-raw-${Date.now()}.mp4`);
-        await downloadFile(videoUrl, rawPath);
+        const rawVideoPath = path.join(tempDir, `instagram-raw-v-${Date.now()}.mp4`);
+        await downloadFile(videoUrl, rawVideoPath);
         try {
-            await fs.access(rawPath);
+            await fs.access(rawVideoPath);
         } catch {
             throw new Error('Falha ao baixar vídeo do Instagram');
         }
 
+        let rawAudioPath = null;
+        if (audioUrl) {
+            rawAudioPath = path.join(tempDir, `instagram-raw-a-${Date.now()}.mp4`);
+            try {
+                await downloadFile(audioUrl, rawAudioPath);
+                await fs.access(rawAudioPath);
+            } catch {
+                rawAudioPath = null;
+            }
+        }
+
         videoPath = path.join(tempDir, `instagram-${Date.now()}.mp4`);
-        await reencodeForPreview(rawPath, videoPath);
-        await fs.unlink(rawPath).catch(() => {});
+        await reencodeForPreview(rawVideoPath, videoPath, rawAudioPath);
+        await fs.unlink(rawVideoPath).catch(() => {});
+        if (rawAudioPath) await fs.unlink(rawAudioPath).catch(() => {});
 
         const videoFilename = path.basename(videoPath);
         const videoUrlLocal = `/${videoFilename}`.replace(/\/+/g, '/');

@@ -129,7 +129,7 @@ export default function Profile() {
         body: JSON.stringify({
           numero: authUser.phone,
           gifUrl: s.webm_url,
-          audioUrl: s.audio_url || null,
+          ...(s.audio_url ? { audioUrl: s.audio_url } : {}),
           stickerName: 'Sticker',
           stickerAuthor: authUser.nickname
         })

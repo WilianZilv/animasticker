@@ -29,7 +29,7 @@ export default function SendToFriendFallback({
         body: JSON.stringify({
           friendNumero: friendPhone.trim(),
           gifUrl: stickerData.gifUrl,
-          audioUrl: stickerData.audioUrl || null,
+          ...(stickerData.audioUrl ? { audioUrl: stickerData.audioUrl } : {}),
           stickerName: stickerData.stickerName || 'Sticker',
           stickerAuthor: stickerData.stickerAuthor || user?.nickname
         })

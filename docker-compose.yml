@@ -26,6 +26,8 @@ services:
   server:
     build: .
     container_name: wppsticker-server
+    ports:
+      - "3000:3000"
     volumes:
       # Hot reload - monta todo o código fonte do backend
       - ./.env:/app/.env

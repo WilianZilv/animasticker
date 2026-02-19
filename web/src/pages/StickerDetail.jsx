@@ -81,7 +81,7 @@ export default function StickerDetail() {
         body: JSON.stringify({
           numero: user.phone,
           gifUrl: sticker.webm_url,
-          audioUrl: sticker.audio_url || null,
+          ...(sticker.audio_url ? { audioUrl: sticker.audio_url } : {}),
           stickerName: 'Sticker',
           stickerAuthor: user.nickname
         })
